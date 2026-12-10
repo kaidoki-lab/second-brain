@@ -1,7 +1,9 @@
 """ゴッドンの「光とかげろう」の体を、コードで作る試作。
 
 体は輪郭のない光のかたまり（ゆらぎ・明滅・色は全部コード）。
-創造機構だけ、絵の部品を重ねる（いまは旧デザインの仮部品）。
+光の中に、外殻がうっすら透けて見える（絵の部品を薄く重ね、光で洗う）。
+創造機構は、興奮したときや感情的になったときだけ光の中から出てくる。
+（外殻と創造機構は、いまは旧デザインの仮部品）
 
 使い方:
   python goddon_glow_test.py 部品フォルダ 出力フォルダ [--scale 0.5]
@@ -46,6 +48,7 @@ def background():
 
 
 BG = background()
+SHELL = Image.open(os.path.join(PARTS, 'body_closed.png')).convert('RGBA')
 MECH = {n: Image.open(os.path.join(PARTS, f'{n}.png')).convert('RGBA') for n in
         ['mech_1_shuno', 'mech_2_tenkai', 'mech_3_tosshutsu', 'mech_4_kaiho', 'mech_5_kaiho', 'mech_6_hoshutsu']}
 
@@ -74,35 +77,66 @@ def glow_body(t, mood, cx, cy, R):
     return inten[..., None] * c
 
 
-def frame(t, mood, mech_name):
+def shell_layer(t, cx, cy, R, mood):
+    """外殻：光の中にうっすら見える。色を抜いて薄くし、ゆっくり揺らす"""
+    sw = int(R * 1.55); sh = int(SHELL.height * sw / SHELL.width)
+    sc = 1 + 0.02 * math.sin(t * 1.3)
+    sw2, sh2 = int(sw * sc), int(sh * sc)
+    im = SHELL.resize((sw2, sh2), Image.LANCZOS).rotate(math.sin(t * 0.7) * 4, resample=Image.BICUBIC)
+    a = np.array(im).astype(np.float32)
+    gray = a[..., :3].mean(2, keepdims=True)
+    a[..., :3] = a[..., :3] * 0.4 + gray * 0.6          # 色を抜く
+    vis = 0.22 + 0.06 * math.sin(t * 2.1)
+    if mood == 'error': vis *= 2.2                       # エラーのときは殻が透けて見える
+    a[..., 3] *= vis
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (int(cx - im.width / 2), int(cy - im.height / 2))
+
+
+def frame(t, mood, mech_name, emerge):
+    """emerge：創造機構の出具合 0=光の中に隠れている 1=出きっている"""
     cx, cy, R = W * 0.5, H * 0.40, W * 0.36
     cy += math.sin(t * 2 * math.pi / 3.2) * H * 0.008   # ゆっくり上下に漂う
+    base = Image.fromarray(BG.astype(np.uint8)).convert('RGBA')
+    sh, pos = shell_layer(t, cx, cy, R, mood)
+    base.alpha_composite(sh, pos)
     g = glow_body(t, mood, cx, cy, R)
-    out = 255 - (255 - BG) * (1 - np.clip(g, 0, 1))     # スクリーン合成
+    bg = np.array(base.convert('RGB')).astype(np.float32)
+    out = 255 - (255 - bg) * (1 - np.clip(g, 0, 1))      # スクリーン合成（殻は光に洗われる）
     img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert('RGBA')
-    m = MECH[mech_name]
-    mw = int(W * 0.30); mh = int(m.height * mw / m.width)
-    m = m.resize((mw, mh), Image.LANCZOS)
-    # 創造機構は光の下半分に、くっきり付く（ゆらがない）
-    img.alpha_composite(m, (int(cx - mw / 2), int(cy + R * 0.30)))
+    if emerge > 0.01:
+        m = MECH[mech_name]
+        mw = int(W * 0.30); mh = int(m.height * mw / m.width)
+        m = m.resize((mw, mh), Image.LANCZOS)
+        e = 1 - (1 - emerge) ** 3                           # にゅっと出て、最後はゆっくり
+        y = cy - mh * 0.3 + (R * 0.30 + mh * 0.3) * e      # 光の中心から下へせり出す
+        if mood == 'ikari': y += math.sin(t * 40) * 2      # 怒りのときは小刻みに震える
+        a = np.array(m).astype(np.float32); a[..., 3] *= min(1, emerge * 1.6)
+        img.alpha_composite(Image.fromarray(a.astype(np.uint8)), (int(cx - mw / 2), int(y)))
     return img.convert('RGB')
 
 
 def main():
     os.makedirs(os.path.join(OUT, 'frames'), exist_ok=True)
-    # 台本（仮）：平常→喜んで創造（機構が開いて放出）→収納→怒り→思考→エラー
+    # 台本（仮）：平常（機構は隠れている）→喜んで興奮、機構が出てきて開き放出→閉じて引っこむ
+    #            →怒りで機構が出てきて震える→思考（隠れる）→エラー（殻が透け、機構が出たり引っこんだり）
     seq = ['mech_1_shuno', 'mech_2_tenkai', 'mech_3_tosshutsu', 'mech_4_kaiho', 'mech_5_kaiho', 'mech_6_hoshutsu']
     plan = []
-    for i in range(int(FPS * 2.5)): plan.append(('heijou', seq[0]))
-    for i in range(int(FPS * 2.5)):
-        plan.append(('yorokobi', seq[min(5, i // 4)]))
-    for i in range(int(FPS * 1.0)): plan.append(('yorokobi', seq[max(0, 5 - i // 3)]))
-    for i in range(int(FPS * 2.0)): plan.append(('ikari', seq[0]))
-    for i in range(int(FPS * 2.0)): plan.append(('shiko', seq[0]))
-    for i in range(int(FPS * 2.0)): plan.append(('error', seq[(i // 2) % 3]))
+    def add(sec, mood, mech, em):
+        n = int(FPS * sec)
+        for i in range(n): plan.append((mood, mech(i, n), em(i, n)))
+    add(2.5, 'heijou', lambda i, n: seq[0], lambda i, n: 0)
+    add(0.6, 'yorokobi', lambda i, n: seq[0], lambda i, n: i / (n - 1))
+    add(2.2, 'yorokobi', lambda i, n: seq[min(5, i // 4)], lambda i, n: 1)
+    add(0.8, 'yorokobi', lambda i, n: seq[max(0, 5 - i // 3)], lambda i, n: 1)
+    add(0.6, 'heijou', lambda i, n: seq[0], lambda i, n: 1 - i / (n - 1))
+    add(0.6, 'ikari', lambda i, n: seq[0], lambda i, n: 0)
+    add(1.6, 'ikari', lambda i, n: seq[0], lambda i, n: min(1, i / 8))
+    add(0.5, 'shiko', lambda i, n: seq[0], lambda i, n: 1 - i / (n - 1))
+    add(1.5, 'shiko', lambda i, n: seq[0], lambda i, n: 0)
+    add(2.0, 'error', lambda i, n: seq[(i // 2) % 3], lambda i, n: 1.0 if (i // 5) % 2 else 0.0)
     shots = []
-    for n, (mood, mech) in enumerate(plan):
-        im = frame(n / FPS, mood, mech)
+    for n, (mood, mech, em) in enumerate(plan):
+        im = frame(n / FPS, mood, mech, em)
         im.save(os.path.join(OUT, 'frames', f'{n:04d}.png'))
         if n % 24 == 12: shots.append((n, mood, im))
     # 静止画シート
