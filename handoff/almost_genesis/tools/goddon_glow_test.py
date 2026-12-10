@@ -53,10 +53,21 @@ MECH = {n: Image.open(os.path.join(PARTS, f'{n}.png')).convert('RGBA') for n in
         ['mech_1_shuno', 'mech_2_tenkai', 'mech_3_tosshutsu', 'mech_4_kaiho', 'mech_5_kaiho', 'mech_6_hoshutsu']}
 # --mech ファイル名：新しい創造機構の絵を、全部の状態に使う（状態違いの絵がまだないとき）
 MECH_W = 0.30
+def _arg(name, default):
+    return float(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else default
+# 体の大きさ（画面幅に対する光の半径）と中心の高さ（画面の高さに対する位置。マイナスは画面の上の外）
+BODY_R = _arg('--body-r', 0.36)
+BODY_CY = _arg('--body-cy', 0.40)
+# 光の強さ（体が大きいときは下げないと画面が白く飛ぶ）
+GLOW_GAIN = _arg('--glow-gain', 1.0)
 if '--mech' in sys.argv:
     _m = Image.open(os.path.join(PARTS, sys.argv[sys.argv.index('--mech') + 1])).convert('RGBA')
     MECH = {k: _m for k in MECH}
     MECH_W = 0.22
+MECH_W = _arg('--mech-w', MECH_W)
+# 大きさの目安に、地面と芽を置く（--ground）
+GROUND = '--ground' in sys.argv
+SPROUT = Image.open(os.path.join(PARTS, 'prop_sprout.png')).convert('RGBA') if GROUND else None
 
 
 def glow_body(t, mood, cx, cy, R):
@@ -73,7 +84,7 @@ def glow_body(t, mood, cx, cy, R):
     q = r / Rt
     halo = np.exp(-q * q * 1.1)                 # 外側のぼんやりした光
     core = np.exp(-q * q * 9.0)                 # 中心の明るい所
-    inten = (0.75 * halo + 0.45 * core) * p["gain"]
+    inten = (0.75 * halo + 0.45 * core) * p["gain"] * GLOW_GAIN
     if mood == 'error':                          # エラーは光がちらつく
         inten *= 0.6 + 0.4 * (smooth_noise(t * 3, int(t * 3)) > 0.45)
     col = np.array(p['col'], np.float32) / 255
@@ -100,9 +111,16 @@ def shell_layer(t, cx, cy, R, mood):
 
 def frame(t, mood, mech_name, emerge):
     """emerge：創造機構の出具合 0=光の中に隠れている 1=出きっている"""
-    cx, cy, R = W * 0.5, H * 0.40, W * 0.36
+    cx, cy, R = W * 0.5, H * BODY_CY, W * BODY_R
     cy += math.sin(t * 2 * math.pi / 3.2) * H * 0.008   # ゆっくり上下に漂う
     base = Image.fromarray(BG.astype(np.uint8)).convert('RGBA')
+    if GROUND:   # 仮の地面と、大きさの目安の芽
+        d = ImageDraw.Draw(base)
+        gy = int(H * 0.86)
+        d.rectangle([0, gy, W, H], fill=(150, 112, 74, 255))
+        d.line([0, gy, W, gy], fill=(96, 62, 36, 255), width=max(2, W // 270))
+        sw = int(W * 0.07); sp = SPROUT.resize((sw, int(SPROUT.height * sw / SPROUT.width)), Image.LANCZOS)
+        base.alpha_composite(sp, (int(W * 0.30), gy - sp.height + int(sp.height * 0.15)))
     sh, pos = shell_layer(t, cx, cy, R, mood)
     base.alpha_composite(sh, pos)
     g = glow_body(t, mood, cx, cy, R)
