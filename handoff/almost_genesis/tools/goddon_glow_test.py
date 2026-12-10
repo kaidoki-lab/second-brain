@@ -119,8 +119,14 @@ def shell_layer(t, cx, cy, R, mood):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (int(cx - im.width / 2), int(cy - im.height / 2))
 
 
-def frame(t, mood, mech_name, emerge):
-    """emerge：創造機構の出具合 0=光の中に隠れている 1=出きっている"""
+# 創造機構の出口：外殻の上端からの割合（いまの仮の外殻では、底の花弁の付け根）
+SHELL_EXIT = _arg('--shell-exit', 0.87)
+PRNG = np.random.default_rng(7)
+
+
+def frame(t, mood, mech_name, emerge, active=0.0):
+    """emerge：創造機構の出具合 0=体の中に隠れている 1=出きっている
+    active：出入りの勢い（0〜1）。境目のエフェクトの強さに使う"""
     cx, cy, R = W * 0.5, H * BODY_CY, W * BODY_R
     cy += math.sin(t * 2 * math.pi / 3.2) * H * 0.008   # ゆっくり上下に漂う
     base = Image.fromarray(BG.astype(np.uint8)).convert('RGBA')
@@ -133,10 +139,10 @@ def frame(t, mood, mech_name, emerge):
         base.alpha_composite(sp, (int(W * 0.30), gy - sp.height + int(sp.height * 0.15)))
     sh, pos = shell_layer(t, cx, cy, R, mood)
     base.alpha_composite(sh, pos)
+    exit_y = pos[1] + sh.height * SHELL_EXIT              # 出口（殻の底）の高さ
     g = glow_body(t, mood, cx, cy, R)
-    bg = np.array(base.convert('RGB')).astype(np.float32)
-    out = 255 - (255 - bg) * (1 - np.clip(g, 0, 1))      # スクリーン合成（殻は光に洗われる）
-    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert('RGBA')
+
+    mech_mask = None
     if emerge > 0.01:
         m = MECH[mech_name]
         mw = int(W * MECH_W); mh = int(m.height * mw / m.width * MECH_STRETCH.get(mech_name, 1.0))
@@ -144,11 +150,47 @@ def frame(t, mood, mech_name, emerge):
             mh = int(mh * (1 + 0.05 * (0.5 + 0.5 * math.sin(t * (14 if mood == 'ikari' else 8)))))
         m = m.resize((mw, mh), Image.LANCZOS)
         e = 1 - (1 - emerge) ** 3                           # にゅっと出て、最後はゆっくり
-        y = cy - mh * 0.3 + (R * 0.30 + mh * 0.3) * e      # 光の中心から下へせり出す
-        if mood == 'ikari': y += math.sin(t * 40) * 2      # 怒りのときは小刻みに震える
-        a = np.array(m).astype(np.float32); a[..., 3] *= min(1, emerge * 1.6)
-        img.alpha_composite(Image.fromarray(a.astype(np.uint8)), (int(cx - mw / 2), int(y)))
-    return img.convert('RGB')
+        top = exit_y - mh + mh * 0.97 * e                    # 体の中から、出口を通って下へせり出す
+        if mood == 'ikari': top += math.sin(t * 40) * 2      # 怒りのときは小刻みに震える
+        x0, y0 = int(cx - mw / 2), int(top)
+        a = np.array(m).astype(np.float32)
+        # 出口より上（体の中）は見せない。境目はやわらかくぼかす
+        rows = np.arange(mh)[:, None] + y0
+        feather = max(3, mh * 0.04)
+        a[..., 3] *= np.clip((rows - (exit_y - feather)) / (2 * feather), 0, 1)
+        # 出口に近いほど、体の光の色に染まる（体から出てきた感じ）
+        glow_col = np.array(MOODS[mood]['col'], np.float32)
+        near = np.exp(-np.clip(rows - exit_y, 0, None) / (mh * 0.35))[..., None]
+        a[..., :3] = a[..., :3] * (1 - 0.55 * near) + glow_col * 0.55 * near
+        # 機構を背景に置き、あとで光を「弱めて」かける（上ほど強く、下はほぼかけない）
+        layer = Image.new('RGBA', base.size, (0, 0, 0, 0))
+        layer.alpha_composite(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (x0, y0))
+        base.alpha_composite(layer)
+        mech_mask = np.array(layer)[..., 3].astype(np.float32) / 255
+        k = 0.15 + 0.85 * np.exp(-np.clip(yy - exit_y, 0, None) / (mh * 0.25))
+        g = g * (1 - mech_mask[..., None] * (1 - k[..., None]))
+
+    # 出口のエフェクト：出入りのときに、殻の底が光ってもやが広がり、光の粒がこぼれる
+    fx = min(1.0, active + 0.25 * emerge)
+    if fx > 0.02:
+        ew, eh = W * MECH_W * 0.75, W * MECH_W * 0.20
+        q = ((xx - cx) / ew) ** 2 + ((yy - exit_y) / eh) ** 2
+        ring = np.exp(-q * 1.5) * (0.9 * fx) * (1 + 0.15 * math.sin(t * 30))
+        col = np.array(MOODS[mood]['col'], np.float32) / 255
+        g = g + ring[..., None] * (col * 0.5 + 0.5)
+        n = int(30 * fx)
+        sp = Image.new('L', (W, H), 0); d = ImageDraw.Draw(sp)
+        for i in range(n):
+            ph = (t * 0.9 + i * 0.137) % 1.0
+            px = cx + (PRNG.random() - 0.5) * ew * 1.6 * (0.4 + ph)
+            py = exit_y + ph * W * MECH_W * 1.1
+            rr = max(1.5, W * 0.006 * (1 - ph))
+            d.ellipse([px - rr, py - rr, px + rr, py + rr], fill=int(255 * (1 - ph)))
+        g = g + (np.array(sp).astype(np.float32) / 255)[..., None] * 0.9 * col
+
+    bg = np.array(base.convert('RGB')).astype(np.float32)
+    out = 255 - (255 - bg) * (1 - np.clip(g, 0, 1))      # スクリーン合成（殻も機構の上の方も光に洗われる）
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
 
 def main():
@@ -171,8 +213,11 @@ def main():
     add(1.5, 'shiko', lambda i, n: seq[0], lambda i, n: 0)
     add(2.0, 'error', lambda i, n: seq[(i // 2) % 3], lambda i, n: 1.0 if (i // 5) % 2 else 0.0)
     shots = []
+    prev = 0.0
     for n, (mood, mech, em) in enumerate(plan):
-        im = frame(n / FPS, mood, mech, em)
+        active = min(1.0, abs(em - prev) * 12 + (0.6 if mech.endswith(('kaiho', 'hoshutsu')) else 0.0))
+        prev = em
+        im = frame(n / FPS, mood, mech, em, active)
         im.save(os.path.join(OUT, 'frames', f'{n:04d}.png'))
         if n % 24 == 12: shots.append((n, mood, im))
     # 静止画シート
