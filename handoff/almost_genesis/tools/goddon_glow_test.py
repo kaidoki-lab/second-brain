@@ -56,15 +56,15 @@ MECH_W = 0.30
 def _arg(name, default):
     return float(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else default
 # 体の大きさ（画面幅に対する光の半径）と中心の高さ（画面の高さに対する位置。マイナスは画面の上の外）
-BODY_R = _arg('--body-r', 0.36)
-BODY_CY = _arg('--body-cy', 0.40)
+BODY_R = _arg('--body-r', 1.0)    # 2026-12-10 まろさん：A（画面いっぱい）に決定
+BODY_CY = _arg('--body-cy', 0.10)
 # 光の強さ（体が大きいときは下げないと画面が白く飛ぶ）
-GLOW_GAIN = _arg('--glow-gain', 1.0)
+GLOW_GAIN = _arg('--glow-gain', 0.6)
 if '--mech' in sys.argv:
     _m = Image.open(os.path.join(PARTS, sys.argv[sys.argv.index('--mech') + 1])).convert('RGBA')
     MECH = {k: _m for k in MECH}
     MECH_W = 0.22
-MECH_W = _arg('--mech-w', MECH_W)
+MECH_W = _arg('--mech-w', 0.45 if '--mech' in sys.argv else MECH_W)
 # 大きさの目安に、地面と芽を置く（--ground）
 GROUND = '--ground' in sys.argv
 SPROUT = Image.open(os.path.join(PARTS, 'prop_sprout.png')).convert('RGBA') if GROUND else None
