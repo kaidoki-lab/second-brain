@@ -64,7 +64,7 @@ if '--mech' in sys.argv:
     _m = Image.open(os.path.join(PARTS, sys.argv[sys.argv.index('--mech') + 1])).convert('RGBA')
     MECH = {k: _m for k in MECH}
     MECH_W = 0.22
-MECH_W = _arg('--mech-w', 0.15 if '--mech' in sys.argv else MECH_W)   # 体のわりに小さく（値は未決定）
+MECH_W = _arg('--mech-w', 0.22 if '--mech' in sys.argv else MECH_W)   # 体のわりに小さく（2026-12-10 まろさん：0.22に決定）
 # 大きさの目安に、地面と芽を置く（--ground）
 GROUND = '--ground' in sys.argv
 SPROUT = Image.open(os.path.join(PARTS, 'prop_sprout.png')).convert('RGBA') if GROUND else None
