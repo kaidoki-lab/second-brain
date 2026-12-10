@@ -25,6 +25,12 @@ MOODS = {
     'ikari': dict(col=(255, 110, 80), gain=1.2, wob=0.12, spd=2.2, pulse=0.22, pspd=2.4),
     'shiko': dict(col=(240, 200, 150), gain=0.8, wob=0.03, spd=0.3, pulse=0.08, pspd=0.4),
     'error': dict(col=(200, 140, 255), gain=1.0, wob=0.25, spd=4.0, pulse=0.3, pspd=7.0),
+    # 設定資料 8.4 の感情表に合わせて追加（2026-12-10、案）
+    'tokui': dict(col=(255, 200, 110), gain=1.15, wob=0.05, spd=0.9, pulse=0.04, pspd=0.8),
+    'konwaku': dict(col=(245, 210, 160), gain=0.9, wob=0.10, spd=2.5, pulse=0.18, pspd=5.3),
+    'fuman': dict(col=(220, 180, 130), gain=0.6, wob=0.04, spd=0.4, pulse=0.03, pspd=0.3),
+    'fuan': dict(col=(130, 220, 230), gain=0.9, wob=0.07, spd=1.2, pulse=0.08, pspd=1.5),
+    'teishi': dict(col=(160, 150, 140), gain=0.12, wob=0.01, spd=0.1, pulse=0.0, pspd=0.1),
 }
 
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
