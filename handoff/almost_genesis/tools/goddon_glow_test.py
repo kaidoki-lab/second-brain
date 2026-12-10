@@ -49,6 +49,10 @@ def background():
 
 BG = background()
 SHELL = Image.open(os.path.join(PARTS, 'body_closed.png')).convert('RGBA')
+SHELL_OPEN = None
+if '--shell-new' in sys.argv:   # 新しい外殻（G-00c）。閉じた殻と、底が開いた殻
+    SHELL = Image.open(os.path.join(PARTS, 'goddon_shell_closed.png')).convert('RGBA')
+    SHELL_OPEN = Image.open(os.path.join(PARTS, 'goddon_shell_open.png')).convert('RGBA')
 MECH = {n: Image.open(os.path.join(PARTS, f'{n}.png')).convert('RGBA') for n in
         ['mech_1_shuno', 'mech_2_tenkai', 'mech_3_tosshutsu', 'mech_4_kaiho', 'mech_5_kaiho', 'mech_6_hoshutsu']}
 # --mech ファイル名：新しい創造機構の絵を、全部の状態に使う（状態違いの絵がまだないとき）
@@ -104,12 +108,16 @@ def glow_body(t, mood, cx, cy, R):
     return inten[..., None] * c
 
 
-def shell_layer(t, cx, cy, R, mood):
-    """外殻：光の中にうっすら見える。色を抜いて薄くし、ゆっくり揺らす"""
-    sw = int(R * 1.55); sh = int(SHELL.height * sw / SHELL.width)
+def shell_layer(t, cx, cy, R, mood, opened=0.0):
+    """外殻：光の中にうっすら見える。色を抜いて薄くし、ゆっくり揺らす
+    opened：底の開き具合 0〜1（新しい外殻のとき、閉じた殻と開いた殻を重ねて切り替える）"""
+    src = SHELL
+    if SHELL_OPEN is not None and opened > 0:
+        src = Image.blend(SHELL, SHELL_OPEN, min(1.0, opened))
+    sw = int(R * SHELL_W); sh = int(src.height * sw / src.width)
     sc = 1 + 0.02 * math.sin(t * 1.3)
     sw2, sh2 = int(sw * sc), int(sh * sc)
-    im = SHELL.resize((sw2, sh2), Image.LANCZOS).rotate(math.sin(t * 0.7) * 4, resample=Image.BICUBIC)
+    im = src.resize((sw2, sh2), Image.LANCZOS).rotate(math.sin(t * 0.7) * 4, resample=Image.BICUBIC)
     a = np.array(im).astype(np.float32)
     gray = a[..., :3].mean(2, keepdims=True)
     a[..., :3] = a[..., :3] * 0.4 + gray * 0.6          # 色を抜く
@@ -120,7 +128,8 @@ def shell_layer(t, cx, cy, R, mood):
 
 
 # 創造機構の出口：外殻の上端からの割合（いまの仮の外殻では、底の花弁の付け根）
-SHELL_EXIT = _arg('--shell-exit', 0.87)
+SHELL_EXIT = _arg('--shell-exit', 0.84 if '--shell-new' in sys.argv else 0.87)
+SHELL_W = _arg('--shell-w', 1.55)   # 外殻の幅（光の半径に対する倍率）
 PRNG = np.random.default_rng(7)
 
 
@@ -137,7 +146,7 @@ def frame(t, mood, mech_name, emerge, active=0.0):
         d.line([0, gy, W, gy], fill=(96, 62, 36, 255), width=max(2, W // 270))
         sw = int(W * 0.07); sp = SPROUT.resize((sw, int(SPROUT.height * sw / SPROUT.width)), Image.LANCZOS)
         base.alpha_composite(sp, (int(W * 0.30), gy - sp.height + int(sp.height * 0.15)))
-    sh, pos = shell_layer(t, cx, cy, R, mood)
+    sh, pos = shell_layer(t, cx, cy, R, mood, opened=min(1.0, emerge * 4))
     base.alpha_composite(sh, pos)
     exit_y = pos[1] + sh.height * SHELL_EXIT              # 出口（殻の底）の高さ
     g = glow_body(t, mood, cx, cy, R)
