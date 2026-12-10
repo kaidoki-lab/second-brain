@@ -64,6 +64,16 @@ if '--mech' in sys.argv:
     _m = Image.open(os.path.join(PARTS, sys.argv[sys.argv.index('--mech') + 1])).convert('RGBA')
     MECH = {k: _m for k in MECH}
     MECH_W = 0.22
+# --mech-states：決まった創造機構の4状態（収納、突出、開放、放出）を使う。展開は収納をコードで縦に伸ばしてつなぐ
+MECH_STRETCH = {}
+if '--mech-states' in sys.argv:
+    _s = {k: Image.open(os.path.join(PARTS, f'goddon_mech_{k}.png')).convert('RGBA')
+          for k in ['1_shuno', '2_tosshutsu', '3_kaiho', '4_hoshutsu']}
+    MECH = {'mech_1_shuno': _s['1_shuno'], 'mech_2_tenkai': _s['1_shuno'], 'mech_3_tosshutsu': _s['2_tosshutsu'],
+            'mech_4_kaiho': _s['3_kaiho'], 'mech_5_kaiho': _s['3_kaiho'], 'mech_6_hoshutsu': _s['4_hoshutsu']}
+    MECH_STRETCH = {'mech_2_tenkai': 1.15}
+    sys.argv.append('--mech')   # 大きさの初期値は --mech と同じ
+    sys.argv.append('goddon_mech_1_shuno.png')
 MECH_W = _arg('--mech-w', 0.22 if '--mech' in sys.argv else MECH_W)   # 体のわりに小さく（2026-12-10 まろさん：0.22に決定）
 # 大きさの目安に、地面と芽を置く（--ground）
 GROUND = '--ground' in sys.argv
@@ -129,7 +139,7 @@ def frame(t, mood, mech_name, emerge):
     img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert('RGBA')
     if emerge > 0.01:
         m = MECH[mech_name]
-        mw = int(W * MECH_W); mh = int(m.height * mw / m.width)
+        mw = int(W * MECH_W); mh = int(m.height * mw / m.width * MECH_STRETCH.get(mech_name, 1.0))
         if mood in ('yorokobi', 'ikari') and emerge > 0.99:   # 高ぶると、ピストンのように伸び縮みする
             mh = int(mh * (1 + 0.05 * (0.5 + 0.5 * math.sin(t * (14 if mood == 'ikari' else 8)))))
         m = m.resize((mw, mh), Image.LANCZOS)
