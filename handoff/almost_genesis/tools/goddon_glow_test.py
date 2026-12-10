@@ -51,6 +51,12 @@ BG = background()
 SHELL = Image.open(os.path.join(PARTS, 'body_closed.png')).convert('RGBA')
 MECH = {n: Image.open(os.path.join(PARTS, f'{n}.png')).convert('RGBA') for n in
         ['mech_1_shuno', 'mech_2_tenkai', 'mech_3_tosshutsu', 'mech_4_kaiho', 'mech_5_kaiho', 'mech_6_hoshutsu']}
+# --mech ファイル名：新しい創造機構の絵を、全部の状態に使う（状態違いの絵がまだないとき）
+MECH_W = 0.30
+if '--mech' in sys.argv:
+    _m = Image.open(os.path.join(PARTS, sys.argv[sys.argv.index('--mech') + 1])).convert('RGBA')
+    MECH = {k: _m for k in MECH}
+    MECH_W = 0.22
 
 
 def glow_body(t, mood, cx, cy, R):
@@ -105,7 +111,9 @@ def frame(t, mood, mech_name, emerge):
     img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert('RGBA')
     if emerge > 0.01:
         m = MECH[mech_name]
-        mw = int(W * 0.30); mh = int(m.height * mw / m.width)
+        mw = int(W * MECH_W); mh = int(m.height * mw / m.width)
+        if mood in ('yorokobi', 'ikari') and emerge > 0.99:   # 高ぶると、ピストンのように伸び縮みする
+            mh = int(mh * (1 + 0.05 * (0.5 + 0.5 * math.sin(t * (14 if mood == 'ikari' else 8)))))
         m = m.resize((mw, mh), Image.LANCZOS)
         e = 1 - (1 - emerge) ** 3                           # にゅっと出て、最後はゆっくり
         y = cy - mh * 0.3 + (R * 0.30 + mh * 0.3) * e      # 光の中心から下へせり出す
