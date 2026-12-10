@@ -14,6 +14,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 PARTS, OUT = sys.argv[1], sys.argv[2]
+# 2026-12-10 決定版：新しい外殻（幅1.1）と創造機構の4状態を初期値にする。--old で旧デザインの仮部品に戻す
+if '--old' not in sys.argv:
+    for _f in ('--shell-new', '--mech-states'):
+        if _f not in sys.argv: sys.argv.append(_f)
+    if '--shell-w' not in sys.argv: sys.argv += ['--shell-w', '1.1']
+    if '--body-cy' not in sys.argv: sys.argv += ['--body-cy', '0.05']
 SCALE = float(sys.argv[sys.argv.index('--scale') + 1]) if '--scale' in sys.argv else 0.5
 W, H = int(1080 * SCALE), int(1920 * SCALE)
 FPS = 24
