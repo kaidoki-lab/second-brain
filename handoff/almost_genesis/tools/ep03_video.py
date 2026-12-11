@@ -103,10 +103,17 @@ def eve_state(t):
     talk = env(EENV, t)
     sx, sy = pop * (1 + 0.03 * talk), (2 - pop) * (1 - 0.04 * talk) * (1 + 0.008 * math.sin(t * 2.7 + 1))
     dy = -0.008 * talk * abs(math.sin(t * 16))
-    kw = dict(expr='futsu', tilt=4 * math.sin(t * 1.3))
+    # フラフラ（2026-12-11 まろさん「イヴルはもっとフラフラしていてほしい」）：足もとから体ごとゆらゆら傾き、
+    # 頭は逆に大きくかしげ、腕はぶらぶら、ひざも少し曲がる。周期の違う波を重ねて、規則的に見えないようにする
+    rot = 6 * math.sin(t * 1.6) + 2.5 * math.sin(t * 2.9 + 1.2)
+    tilt = 12 * math.sin(t * 1.25 + 0.6) - rot * 0.6
+    dx = 0.012 * math.sin(t * 1.1 + 0.3)
+    swing = lambda ph: (-6 + 10 * math.sin(t * 1.9 + ph), 4 + 14 * math.sin(t * 2.4 + ph + 0.8), 8 * math.sin(t * 2.8 + ph))
+    knee = lambda ph: (3 * math.sin(t * 1.6 + ph), 6 * max(0.0, math.sin(t * 1.6 + ph)), 0)
+    kw = dict(expr='futsu', tilt=tilt, armR=swing(0), armL=swing(2.1), legR=knee(0), legL=knee(math.pi))
     if t >= 24.6: kw['expr'] = 'akire'
-    if t >= 29.2: kw.update(expr='warudakumi', tilt=-6)
-    return kw, sx, sy, dy, min(1.0, u / 0.15)
+    if t >= 29.2: kw.update(expr='warudakumi', tilt=tilt - 8)
+    return kw, sx, sy, dy, min(1.0, u / 0.15), rot, dx
 
 VK = {v: k for k, v in VO.items()}
 def glow_text_upto(im, text, k, col, y, size, t):
@@ -153,7 +160,7 @@ def make_frame(n):
     ma = me = None
     es = eve_state(t)
     if es:
-        kw, sx, sy, dy, al = es; me = put_eve(im, sx=sx, sy=sy, dy=dy, alpha=al, **kw)
+        kw, sx, sy, dy, al, rot, dx = es; me = put_eve(im, sx=sx, sy=sy, dy=dy, alpha=al, rot=rot, dx=dx, **kw)
     kw, sx, sy, dy = adamo_state(t); munch = kw.pop('munch', False)
     ma = put_adamo(im, sx=sx, sy=sy, dy=dy, **kw)
     if munch:

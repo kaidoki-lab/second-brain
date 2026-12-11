@@ -16,17 +16,25 @@ _a, _an = _adamo_raw(PARTS)
 ADAMO_PX = (_an['feet'] - _a.getbbox()[1]) * FH * ADAMO_H / 1100    # 画面でのアダモの背（ピクセル）
 EVE_PX = ADAMO_PX * 1.6
 
-def put_eve(im, sx=1.0, sy=1.0, dy=0.0, alpha=1.0, **kw):
+def put_eve(im, sx=1.0, sy=1.0, dy=0.0, alpha=1.0, rot=0.0, dx=0.0, **kw):
+    """rot：足もとを中心に体ごと傾ける角度（度）。dx：横のずれ（画面の幅に対する割合）。フラフラさせるのに使う"""
     e, en = eve(PARTS, **kw)
     s = EVE_PX / (en['feet'] - en['top'])
     e = e.crop((0, 0, e.width, en['feet']))
     w, h = int(e.width * s * sx), int(e.height * s * sy)
-    x0, y0 = int(FW * EVE_X - en['cx'] * s * sx), int(FH * EVE_FEET - h + FH * dy)
+    x0, y0 = int(FW * (EVE_X + dx) - en['cx'] * s * sx), int(FH * EVE_FEET - h + FH * dy)
     e = e.resize((w, h), Image.LANCZOS)
+    mouth = (x0 + en['mouth'][0] * s * sx, y0 + en['mouth'][1] * s * sy); top = y0 + en['top'] * s * sy
+    if rot:
+        px, py = en['cx'] * s * sx, h   # 足もと
+        e = e.rotate(rot, resample=Image.BICUBIC, center=(px, py))
+        r = math.radians(rot); mx, my = mouth[0] - (x0 + px), mouth[1] - (y0 + py)
+        mouth = (x0 + px + mx * math.cos(r) + my * math.sin(r), y0 + py - mx * math.sin(r) + my * math.cos(r))
+        top = mouth[1] - (en['mouth'][1] - en['top']) * s * sy
     if alpha < 1:
         arr = np.array(e); arr[..., 3] = (arr[..., 3] * alpha).astype(np.uint8); e = Image.fromarray(arr)
     im.alpha_composite(e, (x0, y0))
-    return (x0 + en['mouth'][0] * s * sx, y0 + en['mouth'][1] * s * sy), y0 + en['top'] * s * sy
+    return mouth, top
 
 _ARM = None
 def put_arm(im, x, y, ang=0, glow=0.0):
