@@ -1,3 +1,5 @@
+# イヴル組み立て確認。eve_joints.py と raw_XX.png（手足シートの切り出し）、../body/raw_00.png（頭）、raw_01.png（胴体）があるフォルダで実行する。
+# 決定（2026-12-11）：胴体0.57倍、頭0.68倍、腕0.6倍、脚0.72倍で太ももとすねは横だけ0.45倍（まろさん「b」）、足0.5倍。
 import math, sys
 from PIL import Image, ImageDraw, ImageFont
 exec(open('joints.py').read())
@@ -6,11 +8,13 @@ head=Image.open('../body/raw_00.png').convert('RGBA'); tor=Image.open('../body/r
 FB=Image.open('/home/user/second-brain/handoff/almost_genesis/assets/eve_fullbody_v1.png').convert('RGBA')
 S=0.57; HS=0.68; K=0.6; KL=0.72; FK=0.5
 TJ={'shL':(62,195),'shR':(456,195),'hipL':(128,665),'hipR':(387,665)}
+LSX=0.45
 def rend(i,m,k):
     im=P[i]; (tx,ty),b=J[i]
+    sx=LSX if i in (5,6) else 1.0
     if m: im=im.transpose(Image.FLIP_LEFT_RIGHT); tx=im.width-tx; b=(im.width-b[0],b[1]) if b else None
-    im=im.resize((int(im.width*k),int(im.height*k)))
-    return im,(tx*k,ty*k),(b[0]*k,b[1]*k) if b else None
+    im=im.resize((int(im.width*k*sx),int(im.height*k)))
+    return im,(tx*k*sx,ty*k),(b[0]*k*sx,b[1]*k) if b else None
 def chain(ids,piv,angs,m,k):
     out=[];t=0
     for i,a in zip(ids,angs):
