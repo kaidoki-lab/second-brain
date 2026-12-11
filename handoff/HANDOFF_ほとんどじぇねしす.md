@@ -92,11 +92,11 @@
 - 動かし方：`nohup dockerd > dockerd.log 2>&1 &` → `docker start voicevox`（初回は `docker run -d --name voicevox -p 50021:50021 voicevox/voicevox_engine:cpu-latest`）→ `curl --noproxy '*' http://127.0.0.1:50021/version`。ターンをまたぐと dockerd が止まっていることがあるので、毎回確認して起動し直す。新しいセッションでは pull からやり直し
 - ゴッドン：ちび式じい（42）＋ずんだもん（3）の二重声。`tools/voicevox_ep01.py --duo 42 3` で、ずんだもんの長さをじいに合わせ、コーラスとエコーをかける
 - イヴル：九州そら（16 ノーマル）
-- クレジット：説明欄に「VOICEVOX:ちび式じい、VOICEVOX:ずんだもん」（イヴルが出る回は「VOICEVOX:九州そら」も）。投稿前に各キャラの利用規約を確認する
+- クレジット：説明欄に「VOICEVOX:ちび式じい、VOICEVOX:ずんだもん」（ナレーションがある回は「VOICEVOX:No.7」、イヴルが出る回は「VOICEVOX:九州そら」も）。投稿前に各キャラの利用規約を確認する
 
 ## 次の作業
 1. ゴッドン、アダモ、イヴルの部品はすべてそろった（2026-12-11）。アダモ：本体、手足、表情6種。イヴル：頭、胴体、手足、前髪2種、表情6種
 2. 表情の乗せ方：イヴルは頭の部品の座標で中心(442,465)・半径155、アダモは全身図の座標で中心(500,292)・半径282。確認用コードは `tools/eve_face_test.py`、`tools/adamo_face_test.py`
 3. 次の候補：蛇（S-01）のデザイン、または未決定リストの優先度A（ゴッドンの一人称と口調、セリフのルール、1話目、最初の背景）
 3. 未決定リストの優先度Aを、1つか2つずつ決めていく
-4. 1話目：企画OK、静止画シートOK、声も作成済み（`episodes/ep01_voice/`）。完成動画 v1 を作成（`episodes/ep01_完成動画_v1.mp4`。`python tools/ep01_video.py parts episodes/ep01_voice 出力フォルダ --jobs 4`、4コアで約20分）。承認3/4 待ち
+4. 1話目：企画OK、静止画シートOK、声も作成済み（`episodes/ep01_voice/`）。完成動画 v2（`episodes/ep01_完成動画_v2.mp4`、27秒）。作り方：声 `voicevox_ep01.py --duo 42 3 --mul 1.5 --narr 31` → `python tools/ep01_video.py parts episodes/ep01_voice_x1.5 出力フォルダ --speed 1.5 --jobs 4`（4コアで約13分）。承認3/4 待ち
