@@ -102,4 +102,4 @@
 3. 次の候補：蛇（S-01）のデザイン、または未決定リストの優先度A（ゴッドンの一人称と口調、セリフのルール、1話目、最初の背景）
 3. 未決定リストの優先度Aを、1つか2つずつ決めていく
 4. 1話目：企画OK、静止画シートOK、声も作成済み（`episodes/ep01_voice/`）。完成動画 v3（`episodes/ep01_完成動画_v3.mp4`、27秒。冒頭の文字エフェクト、声に合わせた光と文字、ノイズ）。作り方：声 `voicevox_ep01.py --duo 42 3 --mul 1.5 --narr 31` → `python tools/ep01_video.py parts episodes/ep01_voice_x1.5 出力フォルダ --speed 1.5 --jobs 4`（4コアで約13分）。承認3/4 OK（2026-12-11）。次は予約投稿の準備（`episodes/ep01_投稿案.md`）。予約・公開はまろさんのOKのあと、まろさんが行う
-5. 2話目「つちから」：企画OK（承認1/4）。声を作成（`episodes/ep02_voice/`）。静止画シート v1（`tools/ep02_render.py`、アダモは `tools/adamo_puppet.py`）を確認中（承認2/4）
+5. 2話目「つちから」：企画OK（承認1/4）。声を作成（`episodes/ep02_voice/`）。静止画シート v1 OK（承認2/4。`tools/ep02_render.py`、アダモは `tools/adamo_puppet.py`）。完成動画 v1（`episodes/ep02_完成動画_v1.mp4`、`tools/ep02_video.py`）を確認中（承認3/4）
