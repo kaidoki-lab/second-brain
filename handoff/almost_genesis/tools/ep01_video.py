@@ -262,7 +262,7 @@ def make_audio(path):
         L = int(SR * END / SPEED); mix = np.pad(mix, (0, max(0, L - len(mix))))[:L].copy()
     # BGM：お知らせのあと（台本34.2秒）から最後まで。激しいロックふう（2026-12-11 まろさん「全部激しいのにして」）。速めずに動画の秒で足す
     sys.path.insert(0, HERE); from bgm_hard import hard_bgm, duck
-    BGM_ADD = (hard_bgm(BGM_TAIL, SR) * 0.55, BGM_START); pre = mix.copy()
+    BGM_ADD = (hard_bgm(BGM_TAIL, SR) * 1.0, BGM_START); pre = mix.copy()
     # 声（動画の秒に置く）
     for k, t0 in VO.items():
         with wave.open(os.path.join(VOICE, k + '.wav')) as w:
