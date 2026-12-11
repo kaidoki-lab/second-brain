@@ -92,6 +92,8 @@
 - 動かし方：`nohup dockerd > dockerd.log 2>&1 &` → `docker start voicevox`（初回は `docker run -d --name voicevox -p 50021:50021 voicevox/voicevox_engine:cpu-latest`）→ `curl --noproxy '*' http://127.0.0.1:50021/version`。ターンをまたぐと dockerd が止まっていることがあるので、毎回確認して起動し直す。新しいセッションでは pull からやり直し
 - ゴッドン：ちび式じい（42）＋ずんだもん（3）の二重声。`tools/voicevox_ep01.py --duo 42 3` で、ずんだもんの長さをじいに合わせ、コーラスとエコーをかける
 - イヴル：九州そら（16 ノーマル）
+- アダモ：白上虎太郎（32 わーい）。2話目のセリフは `tools/voicevox_ep02.py`
+- ナレーション：No.7（31 読み聞かせ、Claudeの仮決め）
 - クレジット：説明欄に「VOICEVOX:ちび式じい、VOICEVOX:ずんだもん」（ナレーションがある回は「VOICEVOX:No.7」、イヴルが出る回は「VOICEVOX:九州そら」も）。投稿前に各キャラの利用規約を確認する
 
 ## 次の作業
@@ -100,3 +102,4 @@
 3. 次の候補：蛇（S-01）のデザイン、または未決定リストの優先度A（ゴッドンの一人称と口調、セリフのルール、1話目、最初の背景）
 3. 未決定リストの優先度Aを、1つか2つずつ決めていく
 4. 1話目：企画OK、静止画シートOK、声も作成済み（`episodes/ep01_voice/`）。完成動画 v3（`episodes/ep01_完成動画_v3.mp4`、27秒。冒頭の文字エフェクト、声に合わせた光と文字、ノイズ）。作り方：声 `voicevox_ep01.py --duo 42 3 --mul 1.5 --narr 31` → `python tools/ep01_video.py parts episodes/ep01_voice_x1.5 出力フォルダ --speed 1.5 --jobs 4`（4コアで約13分）。承認3/4 OK（2026-12-11）。次は予約投稿の準備（`episodes/ep01_投稿案.md`）。予約・公開はまろさんのOKのあと、まろさんが行う
+5. 2話目「つちから」：企画OK（承認1/4）。声を作成（`episodes/ep02_voice/`）。静止画シート v1（`tools/ep02_render.py`、アダモは `tools/adamo_puppet.py`）を確認中（承認2/4）
