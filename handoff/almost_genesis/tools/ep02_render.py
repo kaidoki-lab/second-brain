@@ -35,14 +35,15 @@ SP = Image.open(os.path.join(PARTS, 'prop_sprout.png')).convert('RGBA')
 def sprouts(im, n, grow=1.0, eaten=False):
     for k, (x, y) in enumerate(SPROUTS[:n]):
         if eaten and k == EATEN: continue
-        s = grow * (0.75 + 0.45 * (y - HORIZON) / (1 - HORIZON))    # 手前ほど大きい
+        g = grow[k] if isinstance(grow, (list, tuple)) else grow   # 芽ごとの育ち具合（動画で1本ずつ生やす）
+        s = g * (0.75 + 0.45 * (y - HORIZON) / (1 - HORIZON))    # 手前ほど大きい
         w = int(FW * 0.085 * s); h = int(SP.height * w / SP.width)
         if w < 2: continue
         im.alpha_composite(SP.resize((w, h), Image.LANCZOS), (int(FW * x - w / 2), int(FH * y - h)))
 
 ADAMO_H = 0.27   # アダモの背（画面の高さに対する割合）
 ADAMO_X, ADAMO_FEET = 0.5, 0.93
-def put_adamo(im, mound=None, **kw):
+def put_adamo(im, mound=None, sx=1.0, sy=1.0, dy=0.0, **kw):
     """mound：土のかたまりの盛り上がり（0〜1）。None ならアダモ本人"""
     if mound is not None:
         a, an = adamo(PARTS, face=False, limbs=0)
@@ -52,13 +53,14 @@ def put_adamo(im, mound=None, **kw):
     s = FH * ADAMO_H / 1100
     a = a.crop((0, 0, a.width, an['feet']))
     if mound is not None:   # 体だけを、つぶした形で地面から盛り上げる
-        a = a.crop(a.getbbox()); w = int(a.width * s * (1.15 - 0.15 * mound)); h = max(2, int(a.height * s * (0.25 + 0.75 * mound) * 0.8))
+        a = a.crop(a.getbbox()); w = int(a.width * s * (1.15 - 0.15 * mound) * sx); h = max(2, int(a.height * s * (0.25 + 0.75 * mound) * 0.8))
         im.alpha_composite(a.resize((w, h), Image.LANCZOS), (int(FW * ADAMO_X - w / 2), int(FH * ADAMO_FEET - h)))
         return None
-    w, h = int(a.width * s), int(a.height * s)
-    x0, y0 = int(FW * ADAMO_X - an['cx'] * s), int(FH * ADAMO_FEET - h)
+    # sx, sy：横と縦の伸び縮み（しゃべる・生まれる時のはずみ）。dy：上下のずれ（画面の高さに対する割合）
+    w, h = int(a.width * s * sx), int(a.height * s * sy)
+    x0, y0 = int(FW * ADAMO_X - an['cx'] * s * sx), int(FH * ADAMO_FEET - h + FH * dy)
     im.alpha_composite(a.resize((w, h), Image.LANCZOS), (x0, y0))
-    return (x0 + an['mouth'][0] * s, y0 + an['mouth'][1] * s), y0 + an['top'] * s
+    return (x0 + an['mouth'][0] * s * sx, y0 + an['mouth'][1] * s * sy), y0 + an['top'] * s * sy
 
 def balloon(im, text, mouth, top, size=0.06):
     """アダモのフキダシ：白い角丸、黒いふち、しっぽは口へ（2026-12-11 まろさん「フキダシで」、形はClaude案）"""
@@ -85,10 +87,10 @@ def compose(t, mood, glow=1.0, white=0.0, sky=0.0, land=0.0, grass=0, grass_grow
             mech='mech_1_shuno', emerge=0.0, active=0.0, mound=None, adamo_kw=None, gtext=None, gsize=0.075, atext=None):
     bg = world_bg(sky, land)
     im = scene(t, bg, mood, mech, emerge, active, glow=glow, white=white)
-    if sky > 0 and white <= 0:   # 明るい空の下では光が見えにくいので、1話目の白い世界と同じく体の色で染める
+    if sky > 0 and white < 1:   # 明るい空の下では光が見えにくいので、1話目の白い世界と同じく体の色で染める
         cx, cy, R = W * 0.5, H * BODY_CY + math.sin(t * 2 * math.pi / 3.2) * H * 0.008, W * BODY_R
         gl = glow_body(t, mood, cx, cy, R) * GLOW_GAIN * glow
-        tint = np.clip(gl.mean(-1, keepdims=True) * 1.6, 0, 1) * 0.55
+        tint = np.clip(gl.mean(-1, keepdims=True) * 1.6, 0, 1) * 0.55 * min(1.0, sky) * (1 - white)
         arr = np.array(im.convert('RGB')).astype(np.float32)
         arr = arr * (1 - tint) + np.array(MOODS[mood]['col'], np.float32) * tint
         im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert('RGBA')
