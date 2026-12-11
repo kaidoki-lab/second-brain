@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'goddon_glow_test.py'), encoding='utf-8').read().rsplit('\nmain()', 1)[0]
 exec(src)
 FONT = '/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
+BOLD = float(sys.argv[sys.argv.index('--bold') + 1]) if '--bold' in sys.argv else 0.05   # 文字の太さ（2026-12-11 まろさん「文字太くしたい」）
 
 def paper(base, amp=4, seed=11):
     r = np.random.default_rng(seed)
@@ -22,24 +23,25 @@ def glow_text(im, text, col, y=0.40, size=0.075, shake=0.0, t=0.0):
     d0 = ImageDraw.Draw(im); w = d0.textlength(text, font=f)
     x = (W - w) / 2 + math.sin(t * 37) * shake * W * 0.01; yy0 = H * y + math.cos(t * 41) * shake * W * 0.01
     lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
-    sw = max(2, int(W * size * 0.10))
+    sw = max(2, int(W * size * (0.10 + BOLD)))
     d.text((x, yy0), text, font=f, fill=(70, 40, 20, 200), stroke_width=sw, stroke_fill=(70, 40, 20, 200))
     lay = lay.filter(ImageFilter.GaussianBlur(sw * 0.6))
     glow = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(glow).text((x, yy0), text, font=f, fill=col + (255,), stroke_width=sw, stroke_fill=col + (255,))
     glow = glow.filter(ImageFilter.GaussianBlur(sw * 1.5))
     im.alpha_composite(lay); im.alpha_composite(glow)
-    ImageDraw.Draw(im).text((x, yy0), text, font=f, fill=(255, 252, 240, 255))
+    bold = max(1, int(W * size * BOLD))   # 文字を太くする（同じ色のふちで太らせる）
+    ImageDraw.Draw(im).text((x, yy0), text, font=f, fill=(255, 252, 240, 255), stroke_width=bold, stroke_fill=(255, 252, 240, 255))
 
 def plain_text(im, text, col, y=0.5, size=0.05):
     f = ImageFont.truetype(FONT, int(W * size)); d = ImageDraw.Draw(im)
-    w = d.textlength(text, font=f); d.text(((W - w) / 2, H * y), text, font=f, fill=col)
+    w = d.textlength(text, font=f); d.text(((W - w) / 2, H * y), text, font=f, fill=col, stroke_width=max(1, int(W * size * BOLD)), stroke_fill=col)
 
 def notice(im, lines):
     f = ImageFont.truetype(FONT, int(W * 0.05)); d = ImageDraw.Draw(im)
     bw, bh = W * 0.78, W * 0.30; x0, y0 = (W - bw) / 2, H * 0.47
     d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=W * 0.02, fill=(255, 255, 255, 255), outline=(90, 80, 70, 255), width=max(2, W // 200))
     for i, l in enumerate(lines):
-        w = d.textlength(l, font=f); d.text(((W - w) / 2, y0 + bh * (0.22 + 0.36 * i)), l, font=f, fill=(60, 50, 45))
+        w = d.textlength(l, font=f); d.text(((W - w) / 2, y0 + bh * (0.22 + 0.36 * i)), l, font=f, fill=(60, 50, 45), stroke_width=max(1, int(W * 0.05 * BOLD)), stroke_fill=(60, 50, 45))
 
 _shell_layer = shell_layer
 SHELL_VIS = [1.0]
