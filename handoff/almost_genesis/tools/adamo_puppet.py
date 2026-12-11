@@ -36,7 +36,8 @@ def _load(parts):
     _cache[parts] = (P, J, body, F); return _cache[parts]
 
 def adamo(parts, expr='futsu', armR=(0, 0, 0), armL=(0, 0, 0), hand='hand_open', handL=None,
-          legR=(0, 0, 0), legL=(0, 0, 0), face=True, limbs=1.0, K=0.9, LF=0.7 / 0.9):
+          legR=(0, 0, 0), legL=(0, 0, 0), face=True, limbs=1.0, K=0.9, LF=0.7 / 0.9, arms='RL', only_arm=False):
+    """arms：描く腕（'RL'、'R'＝画面の左の腕だけ、など。3話目で片腕を抜かれる）。only_arm：画面の左の腕だけを描く（抜かれた腕の小道具）"""
     P, J, body, F = _load(parts)
     can = Image.new('RGBA', (1016 + 2 * O, 1168 + O + 140))
     def place(n, piv, ang, m, k):
@@ -50,13 +51,16 @@ def adamo(parts, expr='futsu', armR=(0, 0, 0), armL=(0, 0, 0), hand='hand_open',
     def chain(ns, piv, angs, m):
         t = 0
         for n, a in zip(ns, angs): t += a; piv = place(n, piv, t, m, limbs)
+    if only_arm:
+        chain(['arm_upper', 'arm_fore', hand], (128 + O, 345 + O), armR, False)
+        return can.crop(can.getbbox()), {}
     if limbs > 0.01:
         chain(['leg_thigh', 'leg_shin', 'foot'], (335 + O, 705 + O), legR, False)
         chain(['leg_thigh', 'leg_shin', 'foot'], (681 + O, 705 + O), [-a for a in legL], True)
     can.alpha_composite(body, (170 + O, 12 + O))
     if limbs > 0.01:
-        chain(['arm_upper', 'arm_fore', hand], (128 + O, 345 + O), armR, False)
-        chain(['arm_upper', 'arm_fore', handL or hand], (890 + O, 345 + O), [-a for a in armL], True)
+        if 'R' in arms: chain(['arm_upper', 'arm_fore', hand], (128 + O, 345 + O), armR, False)
+        if 'L' in arms: chain(['arm_upper', 'arm_fore', handL or hand], (890 + O, 345 + O), [-a for a in armL], True)
     CX, CY, R = 500, 292, 282
     if face and expr in F:
         f = F[expr]; k = R / (f.width / 2); f = f.resize((int(f.width * k), int(f.height * k)), Image.LANCZOS)
