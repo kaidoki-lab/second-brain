@@ -1,5 +1,7 @@
 """1話目「ひかりあれ」の完成動画を作る（1080x1920、24fps、約41秒）。
-使い方: python ep01_video.py 部品フォルダ 声フォルダ 出力フォルダ [--scale 0.5] [--from 秒 --to 秒] [--jobs 4]
+使い方: python ep01_video.py 部品フォルダ 声フォルダ 出力フォルダ [--scale 0.5] [--from 秒 --to 秒] [--jobs 4] [--speed 1.5]
+  --speed：全体の速さ（2026-12-11 まろさん「全体的に1.5倍速」）。台本の秒はそのまま、動画ではその速さで進む。
+    声は同じ倍率で速く読ませたもの（voicevox_ep01.py --mul 1.5）を使う。--from/--to は動画の秒
   ep01_render.py（静止画シート）の背景・光る文字・お知らせ枠をそのまま使う。
   絵は --scale の大きさで作って 1080x1920 に拡大し、文字は拡大したあとに 1080x1920 で描く（文字をくっきりさせるため）。
   音：声フォルダの 02〜12.wav（ゴッドンの二重声）、コードで作る効果音、最後の約7秒だけBGM。
@@ -11,6 +13,7 @@ PARTS, VOICE, OUTDIR = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspat
 def _a(n, d): return float(sys.argv[sys.argv.index(n) + 1]) if n in sys.argv else d
 T_FROM, T_TO, JOBS = _a('--from', 0.0), _a('--to', None), int(_a('--jobs', 4))
 SC = _a('--scale', 0.5)
+SPEED = _a('--speed', 1.0)
 sys.argv = [sys.argv[0], PARTS, OUTDIR, '--scale', str(SC)]
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'ep01_render.py'), encoding='utf-8').read().split("\nif __name__ == '__main__':")[0]
@@ -19,16 +22,17 @@ FW, FH, FPS = 1080, 1920, 24
 END = 41.0
 
 # ---- 台本（秒）。声の開始時刻と長さは声ファイルから決める ----
-VO = {  # 番号: 声の開始秒
-    '02': 3.6, '03': 6.3, '04': 10.7, '05': 14.0, '06': 17.6, '07': 20.4,
+VO = {  # 番号: 声の開始秒（台本の秒）。01 はナレーション
+    '01': 0.25, '02': 3.6, '03': 6.3, '04': 10.7, '05': 14.0, '06': 17.6, '07': 20.4,
     '08': 23.6, '09': 28.0, '10': 30.7, '12': 38.2}
 def wav_len(p):
     with wave.open(p) as w: return w.getnframes() / w.getframerate()
+VO = {k: v for k, v in VO.items() if os.path.exists(os.path.join(VOICE, k + '.wav'))}
 VLEN = {k: wav_len(os.path.join(VOICE, k + '.wav')) for k in VO}
 
 # 文字：（出る秒, 消える秒, 行のリスト[(文字, y)], 気分, 大きさ, 揺れ）
 TEXTS = [
-    (0.6, 2.8, [('はじめに、なにもなかった', 0.47)], None, 0.05, 0),
+    (0.25, 3.35, 'V', None, 0, 0),   # 縦書きで画面いっぱい（2026-12-11 まろさん）
     (3.6, 5.9, [('わたしは神である', 0.40)], 'heijou', 0.075, 0),
     (6.3, 10.4, [('世界をつくるのである。', 0.37), ('まずは光なのだ', 0.45)], 'tokui', 0.075, 0),
     (10.7, 12.9, [('ひかりあれ！', 0.40)], 'yorokobi', 0.11, 0),
@@ -76,6 +80,22 @@ def render_scene(t):
         im = Image.blend(im0, im, since / 0.35)
     return im
 
+VCOLS = ['はじめに、', 'なにもなかった']   # 右の列から
+def vertical_text(im, a):
+    cs = int(FH * 0.125)   # 1文字の大きさ。7文字で画面の高さの約9割
+    f = ImageFont.truetype(FONT, cs); d = ImageDraw.Draw(im)
+    col = (215, 205, 188, int(255 * a)); bold = max(1, int(cs * BOLD))
+    n = max(len(c) for c in VCOLS); y0 = (FH - n * cs) / 2
+    gap = cs * 0.45; total = len(VCOLS) * cs + (len(VCOLS) - 1) * gap
+    for k, line in enumerate(VCOLS):
+        x = FW / 2 + total / 2 - cs - k * (cs + gap)
+        for i, ch in enumerate(line):
+            dx = dy = 0
+            if ch in '、。': dx, dy = cs * 0.62, -cs * 0.62        # 縦書きの句読点は右上
+            elif ch in 'ぁぃぅぇぉっゃゅょ': dx, dy = cs * 0.12, -cs * 0.12   # 小さい字は少し右上
+            w = d.textlength(ch, font=f)
+            d.text((x + (cs - w) / 2 + dx, y0 + i * cs + dy), ch, font=f, fill=col, stroke_width=bold, stroke_fill=col)
+
 def draw_texts(im, t):
     global W, H
     W0, H0 = W, H; W, H = FW, FH   # 文字は 1080x1920 で描く
@@ -84,6 +104,8 @@ def draw_texts(im, t):
             if not (t0 <= t < t1): continue
             a = min(1.0, (t - t0) / 0.18, (t1 - t) / 0.25)
             lay = Image.new('RGBA', im.size, (0, 0, 0, 0))
+            if lines == 'V':
+                vertical_text(lay, 1.0); lines = []
             for txt, y in lines:
                 if mood is None: plain_text(lay, txt, (200, 190, 175, 255), y=y, size=size)
                 else:
@@ -102,7 +124,7 @@ def draw_texts(im, t):
     return im
 
 def make_frame(n):
-    t = n / FPS
+    t = n / FPS * SPEED   # 台本の秒
     im = render_scene(t).resize((FW, FH), Image.BICUBIC).convert('RGBA')
     if t < 1.2: im = Image.blend(Image.new('RGBA', im.size, (0, 0, 0, 255)), im, min(1, t / 1.2))   # 黒から入る
     im = draw_texts(im, t).convert('RGB')
@@ -127,7 +149,7 @@ def fade(x, a, b):
 def make_audio(path):
     L = int(SR * END); mix = np.zeros(L)
     def put(x, t, g=1.0):
-        i = int(SR * t); j = min(L, i + len(x)); mix[i:j] += x[:j - i] * g
+        i = int(SR * t); j = min(len(mix), i + len(x)); mix[i:j] += x[:j - i] * g
     # 空気の音：暗闇の低いうなり（白くなると高い音に）
     tt = np.arange(L) / SR
     drone = (np.sin(2 * np.pi * 55 * tt) + 0.5 * np.sin(2 * np.pi * 82.5 * tt + np.sin(tt * 0.7))) * 0.025
@@ -159,12 +181,20 @@ def make_audio(path):
     for k, m in enumerate([48, 55, 52, 53]):
         put(tone(440 * 2 ** ((m - 69) / 12), 1.9, 0.05, attack=0.05, decay=0.9), 34.2 + k * 1.75)
     mix *= np.interp(tt, [0, 39.6, END], [1, 1, 0.0])
-    # 声
+    if SPEED != 1.0:   # 効果音とBGMを、音の高さを変えずに速くする
+        tmp = path + '.bed.wav'; fast = path + '.bedfast.wav'
+        with wave.open(tmp, 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(mix, -1, 1) * 32767).astype(np.int16).tobytes())
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp, '-af', f'atempo={SPEED}', '-ar', str(SR), '-ac', '1', fast], check=True)
+        with wave.open(fast) as w: mix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32767
+        os.remove(tmp); os.remove(fast)
+        L = int(SR * END / SPEED); mix = np.pad(mix, (0, max(0, L - len(mix))))[:L].copy()
+    # 声（動画の秒に置く）
     for k, t0 in VO.items():
         with wave.open(os.path.join(VOICE, k + '.wav')) as w:
             v = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
             if w.getnchannels() == 2: v = v.reshape(-1, 2).mean(1)
-        put(v, t0, 0.95)
+        put(v, t0 / SPEED, 0.95 if k != '01' else 0.9)
     peak = np.abs(mix).max(); mix = mix / max(peak, 1e-6) * 0.89
     st = (np.stack([mix, mix], 1) * 32767).astype(np.int16)
     with wave.open(path, 'wb') as w:
@@ -173,7 +203,7 @@ def make_audio(path):
 if __name__ == '__main__':
     from multiprocessing import Pool
     os.makedirs(os.path.join(OUTDIR, 'frames'), exist_ok=True)
-    n0, n1 = int(T_FROM * FPS), int((T_TO or END) * FPS)
+    n0, n1 = int(T_FROM * FPS), int((T_TO or END / SPEED) * FPS)
     todo = [n for n in range(n0, n1) if not os.path.exists(os.path.join(OUTDIR, 'frames', f'{n:04d}.png'))]
     with Pool(JOBS) as p:
         for k, _ in enumerate(p.imap_unordered(make_frame, todo, chunksize=4)):

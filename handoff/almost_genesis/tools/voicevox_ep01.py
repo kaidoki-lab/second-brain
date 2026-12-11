@@ -10,6 +10,9 @@
   4. 二重声:     python voicevox_ep01.py --duo 42 3
        → 1つめの声の速さに2つめの声を合わせて同時に流し、少し響かせる（ffmpeg が要る）。
          ゴッドンはこれ（ちび式じい42＋ずんだもん3、2026-12-11 まろさん決定）
+  5. 速さ:       --mul 1.5 を足すと、全部のセリフをその倍率で速く読ませる（1話目は1.5倍速、2026-12-11 まろさん）
+  6. ナレーション: --narr 31 を足すと、NARR のセリフをその声で読ませる（No.7 読み聞かせ、Claudeの仮決め）
+     1話目：python voicevox_ep01.py --duo 42 3 --mul 1.5 --narr 31
 --speaker は Python だけで動く。--duo は ffmpeg も使う。
 """
 import json, os, sys, subprocess, urllib.request, urllib.parse
@@ -34,6 +37,10 @@ LINES = [
     ('10', 'まぶしいのである。明るさを下げるのだ', 1.00, -0.02, 1.2),
     ('12', 'わたしだよ',                       1.05,  0.02, 0.9),
 ]
+
+# ナレーション（番号、セリフ、速さ、高さ、抑揚）
+NARR = [('01', 'はじめに、なにもなかった', 0.9, -0.02, 0.9)]
+MUL = float(sys.argv[sys.argv.index('--mul') + 1]) if '--mul' in sys.argv else 1.0
 
 def post(path, params, body=None):
     url = HOST + path + '?' + urllib.parse.urlencode(params)
@@ -84,7 +91,11 @@ def main():
         i = sys.argv.index('--duo'); a, b = int(sys.argv[i + 1]), int(sys.argv[i + 2])
         os.makedirs('voice_ep01', exist_ok=True)
         for no, text, speed, pitch, inton in LINES:
-            say_duo(text, a, b, speed, pitch, inton, os.path.join('voice_ep01', no + '.wav')); print(no, text)
+            say_duo(text, a, b, speed * MUL, pitch, inton, os.path.join('voice_ep01', no + '.wav')); print(no, text)
+        if '--narr' in sys.argv:
+            ns = int(sys.argv[sys.argv.index('--narr') + 1])
+            for no, text, speed, pitch, inton in NARR:
+                open(os.path.join('voice_ep01', no + '.wav'), 'wb').write(say(text, ns, speed * MUL, pitch, inton)); print(no, text)
         nm = {st['id']: sp['name'] for sp in speakers for st in sp['styles']}
         print('動画の説明欄のクレジット: VOICEVOX:' + nm.get(a, '') + '、VOICEVOX:' + nm.get(b, ''))
         return
