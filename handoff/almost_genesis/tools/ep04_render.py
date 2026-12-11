@@ -53,23 +53,80 @@ def drool(im, mouth):
     d = ImageDraw.Draw(im); x, y = mouth; s = FW * 0.012
     d.ellipse([x + s * 0.3, y + s * 0.6, x + s * 1.5, y + s * 2.2], fill=(170, 215, 240, 230), outline=(90, 140, 175, 255), width=2)
 
-def compose4(t, mood, tree=1.0, fglow=1.0, drool_on=False, **kw):
-    """3話目の compose3 に、木と実を足す。木は空の後、芽とキャラの前に描きたいので、compose3 の sprouts を一時的に差し替える。"""
-    global sprouts
+# ---- 楽園っぽさ（2026-12-11 まろさん「もう少し楽園っぽくしたい」→「奥に木や茂み」「明るい空と光の粒」） ----
+# 空：上は少し明るい水色、地平線の近くはあたたかい桃色がかった黄色にする
+SKY_PARA = paper((0, 0, 0), amp=3) + _grad((120, 170, 222), (250, 222, 188), 0, HORIZON)
+def world_bg_para(sky, land):
+    global SKY
+    _s = SKY; SKY = SKY_PARA
+    try: return _world_bg_orig(sky, land)
+    finally: SKY = _s
+_world_bg_orig = world_bg
+
+def _far(img, k):
+    """遠くの木は、空の色に少し溶かして淡くする"""
+    arr = np.array(img).astype(np.float32)
+    arr[..., :3] = arr[..., :3] * (1 - k) + np.array([205, 222, 200], np.float32) * k
+    return Image.fromarray(arr.astype(np.uint8))
+_BUSH = TREE.crop((0, 0, TREE.width, int(TREE.height * 0.52)))   # 木の葉の所だけを茂みに使う
+# 奥の木と茂み：（x、高さ、左右反転、淡さ、種類）。地平線の上に並べる
+FAR = [(0.05, 0.15, True, 0.38, 't'), (0.20, 0.07, False, 0.30, 'b'), (0.33, 0.11, True, 0.42, 't'),
+       (0.62, 0.08, False, 0.30, 'b'), (0.80, 0.17, False, 0.36, 't'), (0.95, 0.10, True, 0.42, 't'),
+       (0.50, 0.06, True, 0.34, 'b'), (0.72, 0.06, True, 0.30, 'b')]
+_FAR_CACHE = {}
+def far_trees(im):
+    for i, (x, h, flip, k, kind) in enumerate(FAR):
+        if i not in _FAR_CACHE:
+            src = TREE if kind == 't' else _BUSH
+            hh = int(FH * h); ww = int(src.width * hh / src.height)
+            img = src.resize((ww, hh), Image.LANCZOS)
+            if flip: img = img.transpose(Image.FLIP_LEFT_RIGHT)
+            _FAR_CACHE[i] = _far(img, k)
+        img = _FAR_CACHE[i]
+        base = FH * (HORIZON + 0.012) if kind == 't' else FH * (HORIZON + 0.018)
+        im.alpha_composite(img, (int(FW * x - img.width / 2), int(base - img.height)))
+
+_DOT = None
+def light_motes(im, t, n=60, amt=1.0):
+    """光の粒：金色のやわらかい粒が、ゆっくり上へ漂う"""
+    global _DOT
+    if _DOT is None:
+        r = 40; yy, xx = np.mgrid[-r:r, -r:r] / r; d = np.sqrt(xx ** 2 + yy ** 2)
+        a = np.clip(1 - d, 0, 1) ** 2.5 + np.clip(1 - d * 4, 0, 1) * 0.8
+        dot = np.zeros((2 * r, 2 * r, 4), np.uint8); dot[..., 0] = 255; dot[..., 1] = 236; dot[..., 2] = 160
+        dot[..., 3] = (np.clip(a, 0, 1) * 255).astype(np.uint8); _DOT = Image.fromarray(dot)
+    rng = np.random.default_rng(44)
+    for i in range(n):
+        x0, y0, sz, sp, ph = rng.random(), rng.random(), rng.uniform(0.45, 1.15), rng.uniform(0.012, 0.03), rng.uniform(0, 6.28)
+        y = (y0 - sp * t) % 1.0
+        x = x0 + 0.02 * math.sin(t * 0.8 + ph)
+        tw = (0.55 + 0.45 * math.sin(t * 2.3 + ph)) * amt
+        w = int(_DOT.width * sz)
+        d = _DOT.resize((w, w), Image.BILINEAR)
+        if tw < 1:
+            arr = np.array(d); arr[..., 3] = (arr[..., 3] * max(tw, 0)).astype(np.uint8); d = Image.fromarray(arr)
+        im.alpha_composite(d, (int(x * FW - w / 2), int(y * FH * 0.9 - w / 2)))
+
+def compose4(t, mood, tree=1.0, fglow=1.0, drool_on=False, motes=1.0, **kw):
+    """3話目の compose3 に、楽園の空、奥の木と茂み、禁断の木と実、光の粒を足す。
+    木は空の後、芽とキャラの前に描きたいので、compose3 の sprouts と world_bg を一時的に差し替える。"""
+    global sprouts, world_bg
     _orig = sprouts
     def _sp(im, *a, **k):
+        far_trees(im)
         _orig(im, *a, **k)
         r = put_tree(im, tree)
         if r and tree >= 0.999: put_fruit(im, r[0], 1.0, fglow, t)
-    sprouts = _sp
+    sprouts = _sp; world_bg = world_bg_para
     try:
         im = compose3(t, mood, **kw)
     finally:
-        sprouts = _orig
+        sprouts = _orig; world_bg = _world_bg_orig
     if drool_on and kw.get('adamo_kw') is not None:
         ad = dict(kw['adamo_kw']); ad.pop('munch', None)
         tmp = Image.new('RGBA', im.size); m = put_adamo(tmp, **ad)
         drool(im, m[0])
+    if motes > 0: light_motes(im, t, amt=motes)
     return im
 
 A1 = dict(arms='L')   # 3話目で腕を抜かれたまま
