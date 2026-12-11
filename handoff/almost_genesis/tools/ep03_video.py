@@ -23,6 +23,11 @@ WHO = {'02': 'A', '05': 'A', '10': 'A', '07': 'E', '09': 'E', '11': 'E'}
 def wav_len(p):
     with wave.open(p) as w: return w.getnframes() / w.getframerate()
 VLEN = {k: wav_len(os.path.join(VOICE, k + '.wav')) for k in VO}
+# 終わりの音楽：最後のセリフが終わるまで待ってから「ドン！」→ 激しい曲（2026-12-11 まろさん「ギリギリまでまってから」）。
+# 曲のぶん（BGM_TAIL 秒、動画の秒）だけ動画をのばす。END はここで決め直す
+BGM_TAIL = 3.0
+BGM_START = (VO['12'] + VLEN['12'] * SPEED) / SPEED + 0.12     # 動画の秒
+END = (BGM_START + BGM_TAIL) * SPEED
 
 GTEXTS = [
     (0.6, 3.8, [('ひとりでは、', 0.33), ('さびしかろう', 0.41)], 'heijou', 0.075),
@@ -228,7 +233,7 @@ def make_audio(path):
         Lv = int(SR * END / SPEED); mix = np.pad(mix, (0, max(0, Lv - len(mix))))[:Lv].copy()
     # BGM：最後の約7秒（動画の秒）。激しいロックふう（2026-12-11 まろさん「終わりの音楽を激しいのに」）。速めずに動画の秒で足す
     from bgm_hard import hard_bgm, duck
-    BGM_ADD = (hard_bgm(7.0, SR) * 0.55, END / SPEED - 7.0); pre = mix.copy()
+    BGM_ADD = (hard_bgm(BGM_TAIL, SR) * 0.55, BGM_START); pre = mix.copy()
     for k, t0 in VO.items():
         with wave.open(os.path.join(VOICE, k + '.wav')) as w:
             v = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768

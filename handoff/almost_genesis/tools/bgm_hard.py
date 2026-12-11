@@ -7,7 +7,21 @@ v2：190BPM のメタルふう。入りにドーン（低い衝撃音＋シン�
 """
 import numpy as np
 
-def hard_bgm(dur, sr=48000, bpm=190, seed=1):
+def hard_bgm(dur, sr=48000, bpm=190, seed=1, gap=0.32):
+    """頭に「ドン！」（低い衝撃音、スネア、シンバルを重ねた一発）、gap 秒あけてから激しい曲（2026-12-11 まろさん「ドン！ってあたまにきてから激しいのがいい」）"""
+    n = int(sr * dur); x = np.zeros(n); rg = np.random.default_rng(seed + 100)
+    tt = np.arange(int(sr * min(dur, 1.5))) / sr
+    boom = np.tanh(np.sin(2 * np.pi * np.cumsum(28 + 90 * np.exp(-tt / 0.06)) / sr) * np.exp(-tt / 0.5) * 4)
+    slam = np.tanh((rg.normal(0, 1, len(tt)) * 0.9 + np.sin(2 * np.pi * 160 * tt)) * np.exp(-tt / 0.09) * 3)
+    cr = rg.normal(0, 1, len(tt)); cr = (cr - np.convolve(cr, np.ones(2) / 2, 'same')) * np.exp(-tt / 0.6)
+    hit = boom * 1.0 + slam * 0.6 + cr * 0.45
+    x[:len(hit)] += hit / max(np.abs(hit).max(), 1e-6)
+    band = _band(dur - gap, sr, bpm, seed)
+    i = int(sr * gap); x[i:i + len(band)] += band * 0.95
+    x *= np.interp(np.arange(n) / sr, [0, dur - 0.5, dur], [1, 1, 0])
+    return x / max(np.abs(x).max(), 1e-6)
+
+def _band(dur, sr=48000, bpm=190, seed=1):
     n = int(sr * dur); out = np.zeros(n); rg = np.random.default_rng(seed)
     beat = 60 / bpm; t = np.arange(n) / sr
     def put(x, at, g=1.0):
@@ -30,10 +44,6 @@ def hard_bgm(dur, sr=48000, bpm=190, seed=1):
         x = np.tanh(x * 6)
         x = np.convolve(x, np.ones(6) / 6, 'same')            # 耳に痛い高音を少し丸める
         return x * (env(d, 0.06) if mute else env(d, 0.6))
-    # ドーン（入り）
-    tt = np.arange(int(sr * 1.2)) / sr
-    put(np.tanh(np.sin(2 * np.pi * np.cumsum(30 + 60 * np.exp(-tt / 0.15)) / sr) * np.exp(-tt / 0.4) * 3), 0, 0.9)
-    put(crash(), 0, 0.6)
     prog = [82.41, 82.41, 98.0, 73.42]   # E E G D（ルート Hz）
     bars = int(np.ceil(dur / (4 * beat)))
     for b in range(bars):
@@ -49,7 +59,7 @@ def hard_bgm(dur, sr=48000, bpm=190, seed=1):
         f = 164.81 * 2 ** (s / 12)
         put(np.tanh(saw(f, beat / 4 * 0.9) * 4) * env(beat / 4 * 0.9, 0.08) * 0.22, k * beat / 4)
     out = np.tanh(out * 1.6)                                                  # 全体の音圧を上げる
-    out *= np.interp(t, [0, 0.005, dur - 0.5, dur], [0, 1, 1, 0])
+    out *= np.interp(t, [0, 0.005, dur], [0, 1, 1])
     return out / max(np.abs(out).max(), 1e-6)
 
 def duck(bgm, voice, sr=48000, amount=0.55):
