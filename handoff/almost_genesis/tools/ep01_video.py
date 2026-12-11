@@ -182,5 +182,5 @@ if __name__ == '__main__':
         make_audio(os.path.join(OUTDIR, 'audio.wav'))
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(OUTDIR, 'frames', '%04d.png'),
                         '-i', os.path.join(OUTDIR, 'audio.wav'), '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
-                        '-c:a', 'aac', '-b:a', '192k', '-shortest', os.path.join(OUTDIR, 'ep01_ひかりあれ.mp4')], check=True)
+                        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest', os.path.join(OUTDIR, 'ep01_ひかりあれ.mp4')], check=True)
         print('done')
