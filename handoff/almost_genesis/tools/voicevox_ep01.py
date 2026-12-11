@@ -51,6 +51,7 @@ def main():
         for sp in speakers:
             for st in sp['styles']:
                 name = f"{st['id']:03d}_{sp['name']}_{st['name']}"
+                name = name.replace('/', '_').replace('／', '_')
                 open(os.path.join('voice_sample', name + '.wav'), 'wb').write(say('わたしは神である', st['id'], 0.95, -0.03, 1.2))
                 print(name)
         print('voice_sample フォルダを聞いて、気に入った声の番号（ファイル名の先頭の3けた）を選んでください')
