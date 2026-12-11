@@ -52,7 +52,7 @@ def key(points, t):   # 折れ線（なめらかにつなぐ）
     return points[0][1] if t < points[0][0] else points[-1][1]
 GLOW = [(0, 0), (3.0, 0), (4.6, 0.8), (6.2, 0.8), (7.2, 1.0), (10.6, 1.0), (10.9, 1.45), (12.6, 1.3), (13.0, 0.85),
         (17.2, 0.9), (19.4, 1.3), (22.8, 1.2), (23.6, 0.9), (37.6, 0.9), (38.4, 3.0), (END, 3.0)]
-WHITE = [(0, 0), (26.9, 0), (28.2, 0.55), (30.5, 0.6), (31.4, 0.9), (END, 0.9)]
+WHITE_K = [(0, 0), (26.9, 0), (28.2, 0.55), (30.5, 0.6), (31.4, 0.9), (END, 0.9)]
 EMERGE = [(0, 0), (19.55, 0), (20.25, 1.0), (22.8, 1.0), (23.25, 0.15), (24.2, 0.15), (25.0, 0.0), (END, 0)]
 def mech_at(t):
     if t < 20.9: return 'mech_3_tosshutsu'
@@ -67,7 +67,7 @@ def moods_at(t):
     return cur, prev, since
 
 def render_scene(t):
-    g, wh, em = key(GLOW, t), key(WHITE, t), key(EMERGE, t)
+    g, wh, em = key(GLOW, t), key(WHITE_K, t), key(EMERGE, t)
     act = min(1.0, abs(key(EMERGE, t + 0.04) - key(EMERGE, t - 0.04)) * 6 + (0.6 if mech_at(t).endswith(('kaiho', 'hoshutsu')) and em > 0.9 else 0))
     cur, prev, since = moods_at(t)
     im = scene(t, DARK, cur, mech_at(t), em, act, glow=g, white=wh).convert('RGB')
