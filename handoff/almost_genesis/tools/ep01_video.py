@@ -246,12 +246,6 @@ def make_audio(path):
     put(tone(1046.5, 0.5, 0.16, decay=0.18), 34.8); put(tone(784, 0.7, 0.16, decay=0.25), 35.05)
     # 12 光がしぼむ：下がる音
     f = np.linspace(440, 150, int(SR * 0.8)); put(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.linspace(0.1, 0, len(f)), 37.6)
-    # BGM：最後の約7秒だけ（オルゴールふうの短い旋律）
-    notes = [72, 76, 79, 76, 74, 71, 67, 69, 72, 0, 76, 74, 72]
-    for k, m in enumerate(notes):
-        if m: put(tone(440 * 2 ** ((m - 69) / 12), 1.2, 0.07, decay=0.35) + tone(440 * 2 ** ((m - 57) / 12), 1.2, 0.025, decay=0.5), 34.2 + k * 0.5)
-    for k, m in enumerate([48, 55, 52, 53]):
-        put(tone(440 * 2 ** ((m - 69) / 12), 1.9, 0.05, attack=0.05, decay=0.9), 34.2 + k * 1.75)
     mix *= np.interp(tt, [0, 39.6, END], [1, 1, 0.0])
     if SPEED != 1.0:   # 効果音とBGMを、音の高さを変えずに速くする
         tmp = path + '.bed.wav'; fast = path + '.bedfast.wav'
@@ -261,6 +255,9 @@ def make_audio(path):
         with wave.open(fast) as w: mix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32767
         os.remove(tmp); os.remove(fast)
         L = int(SR * END / SPEED); mix = np.pad(mix, (0, max(0, L - len(mix))))[:L].copy()
+    # BGM：お知らせのあと（台本34.2秒）から最後まで。激しいロックふう（2026-12-11 まろさん「全部激しいのにして」）。速めずに動画の秒で足す
+    sys.path.insert(0, HERE); from bgm_hard import hard_bgm
+    b0 = 34.2 / SPEED; put(hard_bgm(END / SPEED - b0, SR) * 0.25, b0)
     # 声（動画の秒に置く）
     for k, t0 in VO.items():
         with wave.open(os.path.join(VOICE, k + '.wav')) as w:

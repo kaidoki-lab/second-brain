@@ -200,11 +200,6 @@ def make_audio(path):
     for k in range(6): put(tone(1400 * 2 ** (k / 5), 0.3, 0.05, decay=0.1), BIRTH + 0.05 + k * 0.05)
     for k in range(3): put(fade(noise(0.08, 0.5, lp=0.5, seed=20 + k), 0, 0.05), 28.4 + k * 0.13)    # むしゃっ
     put(tone(330, 0.8, 0.05, attack=0.05, decay=0.3), 30.4); put(tone(311, 0.8, 0.05, attack=0.05, decay=0.3), 30.6)   # 困惑の間
-    # BGM：最後の約7秒（動画の秒）。オルゴールふう
-    b0 = END - 7 * SPEED
-    notes = [72, 74, 76, 79, 76, 74, 72, 67, 69, 72, 76, 74, 72]
-    for k, mm in enumerate(notes): put(tone(440 * 2 ** ((mm - 69) / 12), 1.2 * SPEED, 0.07, decay=0.35 * SPEED) + tone(440 * 2 ** ((mm - 57) / 12), 1.2 * SPEED, 0.025, decay=0.5 * SPEED), b0 + k * 0.5 * SPEED)
-    for k, mm in enumerate([48, 53, 55, 48]): put(tone(440 * 2 ** ((mm - 69) / 12), 1.9 * SPEED, 0.05, attack=0.05, decay=0.9 * SPEED), b0 + k * 1.75 * SPEED)
     mix *= np.interp(tt, [0, END - 1.5, END], [1, 1, 0])
     if SPEED != 1.0:
         tmp, fast = path + '.bed.wav', path + '.bedfast.wav'
@@ -214,6 +209,9 @@ def make_audio(path):
         with wave.open(fast) as w: mix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32767
         os.remove(tmp); os.remove(fast)
         Lv = int(SR * END / SPEED); mix = np.pad(mix, (0, max(0, Lv - len(mix))))[:Lv].copy()
+    # BGM：最後の約7秒（動画の秒）。激しいロックふう（2026-12-11 まろさん「全部激しいのにして」）。速めずに動画の秒で足す
+    from bgm_hard import hard_bgm
+    put(hard_bgm(7.0, SR) * 0.25, END / SPEED - 7.0)
     for k, t0 in VO.items():
         with wave.open(os.path.join(VOICE, k + '.wav')) as w:
             v = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
