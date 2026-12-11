@@ -1,52 +1,63 @@
-"""終わりの音楽（激しいほう）。2026-12-11 まろさん「終わりの音楽を激しいのに」
-160BPM のロックふう：バスドラ、スネア、ハイハット、ひずんだベース、パワーコードの刻み。全部コードで作る（著作物なし）。
+"""終わりの音楽（激しいほう）。2026-12-11 まろさん「終わりの音楽を激しいのに」→ v1 は「はげしくない」→ v2
+v2：190BPM のメタルふう。入りにドーン（低い衝撃音＋シンバル）、バスドラは8分の連打、スネアは2拍と4拍、
+ハイハットは16分、ひずませた分厚いギター（パワーコード＋1オクターブ下）を16分で刻み、毎小節シンバル。
+上でトレモロのフレーズ。全部コードで作る（著作物なし）。
   from bgm_hard import hard_bgm
-  x = hard_bgm(秒数, sr=48000)   # モノラル、最大およそ 1.0
+  x = hard_bgm(秒数, sr=48000)   # モノラル、最大 1.0。音圧を上げてあるので、混ぜる量は 0.5 前後
 """
 import numpy as np
 
-def hard_bgm(dur, sr=48000, bpm=160, seed=1):
+def hard_bgm(dur, sr=48000, bpm=190, seed=1):
     n = int(sr * dur); out = np.zeros(n); rg = np.random.default_rng(seed)
     beat = 60 / bpm; t = np.arange(n) / sr
     def put(x, at, g=1.0):
         i = int(sr * at); j = min(n, i + len(x))
-        if i < n: out[i:j] += x[:j - i] * g
+        if 0 <= i < n: out[i:j] += x[:j - i] * g
     def env(d, dec): tt = np.arange(int(sr * d)) / sr; return np.exp(-tt / dec)
+    def hp(x, k): return x - np.convolve(x, np.ones(k) / k, 'same')
     def kick():
-        d = 0.25; tt = np.arange(int(sr * d)) / sr; f = 45 + 90 * np.exp(-tt / 0.03)
-        return np.sin(2 * np.pi * np.cumsum(f) / sr) * env(d, 0.09)
+        d = 0.18; tt = np.arange(int(sr * d)) / sr; f = 50 + 140 * np.exp(-tt / 0.02)
+        click = rg.normal(0, 1, len(tt)) * np.exp(-tt / 0.002) * 0.5
+        return np.tanh((np.sin(2 * np.pi * np.cumsum(f) / sr) * env(d, 0.07) + click) * 2.5)
     def snare():
-        d = 0.2; nz = rg.normal(0, 1, int(sr * d)); nz = nz - np.convolve(nz, np.ones(8) / 8, 'same')
-        tt = np.arange(int(sr * d)) / sr
-        return (nz * 0.7 + np.sin(2 * np.pi * 190 * tt) * 0.5) * env(d, 0.06)
-    def hat():
-        d = 0.05; nz = rg.normal(0, 1, int(sr * d)); nz = nz - np.convolve(nz, np.ones(4) / 4, 'same')
-        return nz * env(d, 0.012)
-    def crash():
-        d = 1.6; nz = rg.normal(0, 1, int(sr * d)); nz = nz - np.convolve(nz, np.ones(3) / 3, 'same')
-        return nz * env(d, 0.5)
-    def saw(f, d):
-        tt = np.arange(int(sr * d)) / sr; return 2 * ((f * tt) % 1.0) - 1
-    # 1小節＝4拍。コード進行 E→C→D→E（ルートの周波数、Hz）
-    prog = [82.41, 65.41, 73.42, 82.41]
+        d = 0.22; tt = np.arange(int(sr * d)) / sr
+        return np.tanh((hp(rg.normal(0, 1, len(tt)), 6) * 0.9 + np.sin(2 * np.pi * 200 * tt) * 0.6) * env(d, 0.07) * 2)
+    def hat(): d = 0.04; return hp(rg.normal(0, 1, int(sr * d)), 3) * env(d, 0.01)
+    def crash(): d = 1.4; return hp(rg.normal(0, 1, int(sr * d)), 2) * env(d, 0.45)
+    def saw(f, d): tt = np.arange(int(sr * d)) / sr; return 2 * ((f * tt + rg.random() * 0.1) % 1.0) - 1
+    def guitar(root, d, mute=True):   # パワーコード（1度・5度・8度）＋1オクターブ下、強くひずませる
+        x = saw(root, d) + saw(root * 1.4983, d) + saw(root * 2, d) * 0.8 + saw(root * 0.5, d) * 0.9 + saw(root * 1.005, d) * 0.6
+        x = np.tanh(x * 6)
+        x = np.convolve(x, np.ones(6) / 6, 'same')            # 耳に痛い高音を少し丸める
+        return x * (env(d, 0.06) if mute else env(d, 0.6))
+    # ドーン（入り）
+    tt = np.arange(int(sr * 1.2)) / sr
+    put(np.tanh(np.sin(2 * np.pi * np.cumsum(30 + 60 * np.exp(-tt / 0.15)) / sr) * np.exp(-tt / 0.4) * 3), 0, 0.9)
+    put(crash(), 0, 0.6)
+    prog = [82.41, 82.41, 98.0, 73.42]   # E E G D（ルート Hz）
     bars = int(np.ceil(dur / (4 * beat)))
-    put(crash(), 0, 0.35)
     for b in range(bars):
         root = prog[b % 4]; b0 = b * 4 * beat
-        for k in range(4):
-            put(kick(), b0 + k * beat, 0.9)
-            if k in (1, 3): put(snare(), b0 + k * beat, 0.55)
-        put(kick(), b0 + 2.5 * beat, 0.6)
-        for k in range(8):
-            put(hat(), b0 + k * beat / 2, 0.25 if k % 2 else 0.35)
-            bs = saw(root, beat / 2 * 0.9) * env(beat / 2 * 0.9, 0.12)       # ベースは8分で刻む
-            put(np.tanh(bs * 3) * 0.35, b0 + k * beat / 2)
-            pc = (saw(root * 2, beat / 2 * 0.8) + saw(root * 3, beat / 2 * 0.8) + saw(root * 4, beat / 2 * 0.8)) / 3   # パワーコード
-            put(np.tanh(pc * 4) * 0.22 * env(beat / 2 * 0.8, 0.15), b0 + k * beat / 2)
-        if b % 2 == 1: put(crash(), b0 + 4 * beat - 0.001, 0.2)
-    lead = [4, 7, 9, 7, 11, 9, 7, 4]   # 上で鳴る短いフレーズ（半音、E3から）
-    for k, s in enumerate(lead * bars):
-        at = k * beat; f = 164.81 * 2 ** (s / 12)
-        if at < dur: put(np.tanh(saw(f, beat * 0.9) * 2.5) * env(beat * 0.9, 0.25) * 0.12, at)
-    out *= np.interp(t, [0, 0.02, dur - 0.8, dur], [0, 1, 1, 0])
+        put(crash(), b0, 0.45)
+        for k in range(8): put(kick(), b0 + k * beat / 2, 0.8)               # 8分の連打
+        for k in (1, 3): put(snare(), b0 + k * beat, 0.8)
+        for k in range(16): put(hat(), b0 + k * beat / 4, 0.3 if k % 2 else 0.45)
+        for k in range(16):                                                   # 16分で刻む。各拍の頭はのばす
+            put(guitar(root, beat / 4 * 0.95, mute=k % 4 != 0), b0 + k * beat / 4, 0.55)
+    for k in range(int(dur / (beat / 4))):                                   # トレモロのフレーズ（上）
+        s = [12, 15, 19, 17, 15, 12, 10, 12][(k // 8) % 8]
+        f = 164.81 * 2 ** (s / 12)
+        put(np.tanh(saw(f, beat / 4 * 0.9) * 4) * env(beat / 4 * 0.9, 0.08) * 0.22, k * beat / 4)
+    out = np.tanh(out * 1.6)                                                  # 全体の音圧を上げる
+    out *= np.interp(t, [0, 0.005, dur - 0.5, dur], [0, 1, 1, 0])
     return out / max(np.abs(out).max(), 1e-6)
+
+def duck(bgm, voice, sr=48000, amount=0.55):
+    """声が鳴っている間だけ、BGMを下げる（声が聞こえるように）。bgm と voice は同じ長さ・同じ時間軸"""
+    hop = int(sr * 0.01); n = len(voice) // hop
+    e = np.array([np.sqrt(np.mean(voice[i * hop:(i + 1) * hop] ** 2)) for i in range(n)])
+    e = np.clip(e / max(e.max(), 1e-6) * 4, 0, 1)
+    k = np.exp(-np.arange(25) / 8); k /= k.sum(); e = np.convolve(e, k)[:n]   # すぐ戻らず、少し尾を引く
+    g = 1 - amount * np.repeat(e, hop)
+    g = np.pad(g, (0, max(0, len(bgm) - len(g))), constant_values=1)[:len(bgm)]
+    return bgm * g

@@ -104,4 +104,4 @@
 4. 1話目：企画OK、静止画シートOK、声も作成済み（`episodes/ep01_voice/`）。完成動画 v3（`episodes/ep01_完成動画_v3.mp4`、27秒。冒頭の文字エフェクト、声に合わせた光と文字、ノイズ）。作り方：声 `voicevox_ep01.py --duo 42 3 --mul 1.5 --narr 31` → `python tools/ep01_video.py parts episodes/ep01_voice_x1.5 出力フォルダ --speed 1.5 --jobs 4`（4コアで約13分）。承認3/4 OK（2026-12-11）。次は予約投稿の準備（`episodes/ep01_投稿案.md`）。予約・公開はまろさんのOKのあと、まろさんが行う
 5. 2話目「つちから」：企画OK（承認1/4）。声を作成（`episodes/ep02_voice/`）。静止画シート v1 OK（承認2/4。`tools/ep02_render.py`、アダモは `tools/adamo_puppet.py`）。完成動画 v1（`episodes/ep02_完成動画_v1.mp4`、`tools/ep02_video.py`）OK（承認3/4、2026-12-11）。予約投稿は1話目とまとめて準備
 6. 3話目「ふたりめ」：企画OK（承認1/4）。声を作成（`episodes/ep03_voice/`）。静止画シート v1 OK（承認2/4。`tools/ep03_render.py`、イヴルは `tools/eve_puppet.py`）。完成動画 v2（`episodes/ep03_完成動画_v2.mp4`、`tools/ep03_video.py`。イヴルをもっとフラフラ）を確認中（承認3/4）
-7. 終わりの音楽は全話、激しいロックふう（`tools/bgm_hard.py`、2026-12-11 まろさん）。最新：1話目 v4、2話目 v2、3話目 v2
+7. 終わりの音楽は全話、激しい曲（`tools/bgm_hard.py`、2026-12-11 まろさん）。最初のロックふう（160BPM）は「はげしくない」→ 190BPMのメタルふうに作り直し、音を大きくし、声が鳴る間だけBGMを下げる（`duck`）。最新：1話目 v4、2話目 v2、3話目 v2（同じ名前のまま音だけ差し替え）

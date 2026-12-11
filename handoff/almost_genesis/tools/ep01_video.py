@@ -256,14 +256,16 @@ def make_audio(path):
         os.remove(tmp); os.remove(fast)
         L = int(SR * END / SPEED); mix = np.pad(mix, (0, max(0, L - len(mix))))[:L].copy()
     # BGM：お知らせのあと（台本34.2秒）から最後まで。激しいロックふう（2026-12-11 まろさん「全部激しいのにして」）。速めずに動画の秒で足す
-    sys.path.insert(0, HERE); from bgm_hard import hard_bgm
-    b0 = 34.2 / SPEED; put(hard_bgm(END / SPEED - b0, SR) * 0.25, b0)
+    sys.path.insert(0, HERE); from bgm_hard import hard_bgm, duck
+    b0 = 34.2 / SPEED; BGM_ADD = (hard_bgm(END / SPEED - b0, SR) * 0.55, b0); pre = mix.copy()
     # 声（動画の秒に置く）
     for k, t0 in VO.items():
         with wave.open(os.path.join(VOICE, k + '.wav')) as w:
             v = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
             if w.getnchannels() == 2: v = v.reshape(-1, 2).mean(1)
         put(v, t0 / SPEED, 0.95 if k != '01' else 0.9)
+    bgm, b0 = BGM_ADD; i0 = int(SR * b0); vo = (mix - pre)[i0:i0 + len(bgm)]   # 声の分だけ取り出して、BGMを下げる
+    put(duck(bgm[:len(vo)], vo, SR), b0)
     peak = np.abs(mix).max(); mix = mix / max(peak, 1e-6) * 0.89
     st = (np.stack([mix, mix], 1) * 32767).astype(np.int16)
     with wave.open(path, 'wb') as w:
