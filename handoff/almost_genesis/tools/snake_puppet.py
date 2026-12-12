@@ -50,7 +50,8 @@ def _bend(can, piece, curve, s0, sw=4):
         r = sl.rotate(-ang, resample=Image.BICUBIC, expand=True)
         can.alpha_composite(r, (int(curve[i][0] - r.width / 2), int(curve[i][1] - r.height / 2)))
 
-FACE_K, FACE_OFF, MOUTH = 0.75, (104, -4), (232, 166)     # 顔の大きさと位置、口（頭の絵の座標）
+FACE_K, FACE_OFF, MOUTH = 0.75, (104, -4), (232, 166)
+TONGUE_OK = ('warudakumi', 'oowarai', 'odoroki')   # 舌は口が開いている表情のときだけ出す（2026-12-12 まろさん「口がひらいていないときにでてるのがきになる」）     # 顔の大きさと位置、口（頭の絵の座標）
 def snake(parts, path, expr='futsu', head_rot=0.0, tongue=0.0, order=None, pad=260):
     P = _load(parts)
     pts = np.array(path, np.float64)
@@ -90,7 +91,7 @@ def snake(parts, path, expr='futsu', head_rot=0.0, tongue=0.0, order=None, pad=2
         f = P['face'][expr]; f = f.resize((int(f.width * FACE_K), int(f.height * FACE_K)), Image.LANCZOS)
         hd = hd.copy(); hd.alpha_composite(f, FACE_OFF)
     im = hd.rotate(head_rot, resample=Image.BICUBIC, center=(nx, ny), expand=False)
-    if tongue > 0:                                          # 舌：口のあたり（右下）から出す
+    if tongue > 0 and expr in TONGUE_OK:                                          # 舌：口のあたり（右下）から出す
         tg = P['tongue']; tg = tg.resize((int(tg.width * 0.7), int(tg.height * 0.7)), Image.LANCZOS); tw = int(tg.width * tongue)
         if tw > 4:
             t2 = tg.crop((tg.width - tw, 0, tg.width, tg.height)).rotate(-15, expand=True, resample=Image.BICUBIC)

@@ -20,7 +20,7 @@ def snake_path(head, sway=0.0, t=0.0):
     """首（頭の下）から上へ曲がって枝へのぼり、枝にそって右へ。head は首の位置（画面の割合）。点は画面のピクセル"""
     hx, hy = head[0] * FW, head[1] * FH; bx, by = BRANCH[0] * FW, BRANCH[1] * FH
     w = lambda k: math.sin(t * 2.0 + k) * FW * 0.012 * sway
-    pts = [(hx, hy), (hx + 5, hy + FH * 0.03), (hx + FW * 0.07 + w(0), hy + FH * 0.025),
+    pts = [(hx, hy), (hx + 4, hy + FH * 0.045), (hx + FW * 0.06, hy + FH * 0.075), (hx + FW * 0.13 + w(0), hy + FH * 0.045),
            ((hx + bx) / 2 + FW * 0.06 + w(1), (hy + by) / 2), (bx + w(2), by + FH * 0.03), (bx + FW * 0.06, by - FH * 0.005),
            (bx + FW * 0.16, by + FH * 0.01), (bx + FW * 0.24, by - FH * 0.02)]
     return pts
@@ -82,7 +82,7 @@ def compose5(t, snake_kw=None, adamo_kw=None, eve_kw=None, atext=None, etext=Non
 GOD_GLOW = 0.0   # ゴッドンの光と外殻：0で消える（案A。2026-12-12 まろさん「うしろにゴッドンみえてていいの？」）
 S0 = dict(head=(0.50, 0.51))
 BEATS5 = [
-  ('1 やあ', dict(t=0.5, snake_kw=dict(head=(0.52, 0.43), tongue=0.9), stext='やあ')),
+  ('1 やあ', dict(t=0.5, snake_kw=dict(head=(0.52, 0.43)), stext='やあ')),
   ('2 だれ？', dict(t=4.0, snake_kw=dict(**S0), eve_kw=dict(expr='akire'), etext='……だれ？')),
   ('3 とおりすがり', dict(t=7.0, snake_kw=dict(**S0, sway=1.0), eve_kw=dict(expr='akire'), stext='ただの、とおりすがりさ')),
   ('4 食べないのかい', dict(t=10.5, snake_kw=dict(head=(0.34, 0.45), expr='warudakumi', tongue=0.7), stext='その実、食べないのかい？')),
