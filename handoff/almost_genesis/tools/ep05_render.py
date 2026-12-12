@@ -10,8 +10,8 @@ sys.path.insert(0, HERE)
 exec(open(os.path.join(HERE, 'ep04_render.py'), encoding='utf-8').read().split("\nif __name__ == '__main__':")[0])
 from snake_puppet import snake
 
-# 大きな木（2026-12-12 まろさん「もっと大きな木がいい」）：高さを画面の0.55→0.80にし、上は画面の外へ。実もそのぶん上へ
-TREE_X = 0.45; TREE_FEET = 0.76; TREE_H = 0.80
+# 大きな木（2026-12-12 まろさん「もっと大きな木がいい」）：高さを画面の0.55→1.05にし（「もっとおおきくていい」）、上は画面の外へ。実もそのぶん上へ
+TREE_X = 0.52; TREE_FEET = 0.78; TREE_H = 1.05
 
 SNAKE_K = 0.85       # 蛇の部品の倍率（頭の幅が画面の約29%）
 BRANCH = (0.62, 0.27)  # 蛇がからむ枝（画面の割合）
@@ -85,7 +85,7 @@ BEATS5 = [
   ('1 やあ', dict(t=0.5, snake_kw=dict(head=(0.52, 0.43), tongue=0.9), stext='やあ')),
   ('2 だれ？', dict(t=4.0, snake_kw=dict(**S0), eve_kw=dict(expr='akire'), etext='……だれ？')),
   ('3 とおりすがり', dict(t=7.0, snake_kw=dict(**S0, sway=1.0), eve_kw=dict(expr='akire'), stext='ただの、とおりすがりさ')),
-  ('4 食べないのかい', dict(t=10.5, snake_kw=dict(head=(0.40, 0.49), expr='warudakumi', tongue=0.7), stext='その実、食べないのかい？')),
+  ('4 食べないのかい', dict(t=10.5, snake_kw=dict(head=(0.34, 0.45), expr='warudakumi', tongue=0.7), stext='その実、食べないのかい？')),
   ('5 食べるなって', dict(t=14.0, snake_kw=dict(head=(0.42, 0.50), expr='futsu'), etext='食べるなって')),
   ('6 どうして？', dict(t=17.0, snake_kw=dict(**S0, head_rot=14), stext='どうして？')),
   ('7 そういうこと', dict(t=19.5, snake_kw=dict(**S0, expr='akire'), eve_kw=dict(expr='akire'), etext='……そういうことになってるって')),
@@ -95,7 +95,7 @@ BEATS5 = [
                     stext='食べれば、わかるよ')),
   ('10 うまそう', dict(t=31.0, snake_kw=dict(**S0, expr='warudakumi'), adamo_kw=dict(expr='hoshigaru', armL=(-170, -20, 0)),
                      atext='うまそう', drool_on=True)),
-  ('11 つつく', dict(t=33.5, snake_kw=dict(head=(0.30, 0.47), expr='warudakumi'), fruit='air', fruit_at=(0.46, 0.40),
+  ('11 つつく', dict(t=33.5, snake_kw=dict(head=(0.27, 0.37), expr='warudakumi'), fruit='air', fruit_at=(0.42, 0.36),
                    eve_kw=dict(expr='odoroki'), adamo_kw=dict(expr='odoroki'))),
   ('12 いただきます', dict(t=36.0, snake_kw=dict(**S0, expr='warudakumi', tongue=0.6), fruit='eve', eve_kw=dict(expr='warudakumi'),
                        adamo_kw=dict(expr='odoroki'), etext='……いただきます', noise=0.25)),
