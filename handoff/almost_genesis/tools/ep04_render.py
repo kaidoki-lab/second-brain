@@ -12,7 +12,7 @@ from PIL import ImageFilter
 
 TREE = Image.open(os.path.join(PARTS, 'tree.png')).convert('RGBA')
 FRUIT = Image.open(os.path.join(PARTS, 'forbidden_fruit.png')).convert('RGBA')
-TREE_X = 0.45; TREE_FEET = 0.74; TREE_H = 0.55       # 木の根もとと高さ（画面の割合）
+TREE_X = 0.52; TREE_FEET = 0.78; TREE_H = 1.05       # 木の根もとと高さ（画面の割合）。2026-12-12 まろさん「もっとおおきくていい」「四話目もつくりなおし」で 0.45/0.74/0.55 から変更（5話目と同じ）
 FRUIT_AT = (0.29, 0.49)                              # 木の絵の中で、実がぶらさがる所（左の大きな葉の下。アダモの頭の上）
 FRUIT_W = 0.10                                       # 実の幅（画面の割合）
 
