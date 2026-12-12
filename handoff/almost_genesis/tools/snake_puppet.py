@@ -21,6 +21,16 @@ def _load(parts):
         d['band'] = d['head'].crop((100, 266, 265, 333))
         # 表情（S-03）：顔の部品の絵（419x412前後）の目と口を、0.75倍にして頭の前の面に乗せる
         d['face'] = {f[11:-4]: Image.open(os.path.join(parts, f)).convert('RGBA') for f in os.listdir(parts) if f.startswith('snake_face_')}
+        # 口：表情ごとに、いちばん下のかたまりを口とみなし、口だけの絵と、口の中心（顔の部品の座標）を持っておく
+        from scipy import ndimage as nd
+        d['mouth'] = {}
+        for k, f in d['face'].items():
+            a = np.array(f); m = a[..., 3] > 60; lab, n = nd.label(nd.binary_dilation(m, iterations=3))
+            cs = nd.center_of_mass(m, lab, range(1, n + 1)); sz = nd.sum(m, lab, range(1, n + 1))
+            j = max((i for i in range(n) if sz[i] > 40), key=lambda i: cs[i][0])
+            mm = (lab == j + 1) & m; ys, xs = np.where(mm)
+            only = a.copy(); only[..., 3] = np.where(mm, a[..., 3], 0)
+            d['mouth'][k] = (Image.fromarray(only), (xs.mean(), ys.mean()), (xs.min(), xs.max()))
         _P[parts] = d
     return _P[parts]
 
@@ -90,16 +100,26 @@ def snake(parts, path, expr='futsu', head_rot=0.0, tongue=0.0, order=None, pad=2
     if expr and expr in P['face']:
         f = P['face'][expr]; f = f.resize((int(f.width * FACE_K), int(f.height * FACE_K)), Image.LANCZOS)
         hd = hd.copy(); hd.alpha_composite(f, FACE_OFF)
-    im = hd.rotate(head_rot, resample=Image.BICUBIC, center=(nx, ny), expand=False)
-    if tongue > 0 and expr in TONGUE_OK:                                          # 舌：口のあたり（右下）から出す
-        tg = P['tongue']; tg = tg.resize((int(tg.width * 0.7), int(tg.height * 0.7)), Image.LANCZOS); tw = int(tg.width * tongue)
+    big = Image.new('RGBA', (hd.width + 220, hd.height + 160)); big.alpha_composite(hd)
+    mo = None
+    if expr in P['mouth']:
+        ml, (mcx, mcy), (mx0, mx1) = P['mouth'][expr]
+        mo = (FACE_OFF[0] + mcx * FACE_K, FACE_OFF[1] + mcy * FACE_K)
+    if tongue > 0 and expr in TONGUE_OK and mo:
+        # 舌：根もとを口の中心に置き、右下へのばす。そのあと口だけをもう一度上に重ねて、口の中から出ているように見せる
+        tg = P["tongue"]; tg = tg.resize((int(tg.width * 0.55), int(tg.height * 0.6)), Image.LANCZOS)
+        tw = int(tg.width * min(1.0, tongue))
         if tw > 4:
-            t2 = tg.crop((tg.width - tw, 0, tg.width, tg.height)).rotate(-15, expand=True, resample=Image.BICUBIC)
-            big = Image.new('RGBA', (hd.width + t2.width, hd.height + t2.height))
-            big.alpha_composite(im)                         # 舌は口から、顔の上に出す
-            big.alpha_composite(t2, (int(MOUTH[0] - 4), int(MOUTH[1] - 6))); im = big
+            t2 = tg.crop((tg.width - tw, 0, tg.width, tg.height))
+            R = tg.width + 10; pad = Image.new('RGBA', (2 * R, 2 * R)); pad.alpha_composite(t2, (R, int(R - t2.height / 2)))
+            pad = pad.rotate(-18, resample=Image.BICUBIC, center=(R, R))
+            big.alpha_composite(pad, (int(mo[0] - R), int(mo[1] - R)))
+            mlr = ml.resize((int(ml.width * FACE_K), int(ml.height * FACE_K)), Image.LANCZOS)
+            big.alpha_composite(mlr, FACE_OFF)
+    im = big.rotate(head_rot, resample=Image.BICUBIC, center=(nx, ny), expand=False)
     can.alpha_composite(im, (int(hx - nx), int(hy - ny)))
-    an = dict(off=(x0, y0), neck=(hx, hy), mouth=(hx - nx + MOUTH[0], hy - ny + MOUTH[1]), top=hy - ny,
+    mo = mo or MOUTH
+    an = dict(off=(x0, y0), neck=(hx, hy), mouth=(hx - nx + mo[0], hy - ny + mo[1]), top=hy - ny,
               cx=hx, tail=tuple(curve[-1]))
     return can, an
 
