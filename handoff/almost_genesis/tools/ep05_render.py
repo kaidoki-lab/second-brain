@@ -13,14 +13,15 @@ from snake_puppet import snake
 # 大きな木（2026-12-12 まろさん「もっと大きな木がいい」）：高さを画面の0.55→1.05にし（「もっとおおきくていい」）、上は画面の外へ。実もそのぶん上へ
 TREE_X = 0.52; TREE_FEET = 0.78; TREE_H = 1.05
 
-SNAKE_K = 0.85       # 蛇の部品の倍率（頭の幅が画面の約29%）
+SNAKE_K = 0.62       # 蛇の部品の倍率（2026-12-12 まろさん「へびがおおきい。イブルの顔にかさなってしまうのでちいさくていい」で0.85→0.62）
 BRANCH = (0.62, 0.27)  # 蛇がからむ枝（画面の割合）
 
 def snake_path(head, sway=0.0, t=0.0):
     """首（頭の下）から上へ曲がって枝へのぼり、枝にそって右へ。head は首の位置（画面の割合）。点は画面のピクセル"""
     hx, hy = head[0] * FW, head[1] * FH; bx, by = BRANCH[0] * FW, BRANCH[1] * FH
     w = lambda k: math.sin(t * 2.0 + k) * FW * 0.012 * sway
-    pts = [(hx, hy), (hx + 4, hy + FH * 0.045), (hx + FW * 0.06, hy + FH * 0.075), (hx + FW * 0.13 + w(0), hy + FH * 0.045),
+    q = SNAKE_K / 0.85          # 蛇を小さくしたぶん、首の下の曲がりも小さく（イヴルの顔にかからないように）
+    pts = [(hx, hy), (hx + 4, hy + FH * 0.045 * q), (hx + FW * 0.06 * q, hy + FH * 0.075 * q), (hx + FW * 0.13 * q + w(0), hy + FH * 0.045 * q),
            ((hx + bx) / 2 + FW * 0.06 + w(1), (hy + by) / 2), (bx + w(2), by + FH * 0.03), (bx + FW * 0.06, by - FH * 0.005),
            (bx + FW * 0.16, by + FH * 0.01), (bx + FW * 0.24, by - FH * 0.02)]
     return pts
