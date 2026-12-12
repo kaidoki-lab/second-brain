@@ -56,11 +56,47 @@ def drool(im, mouth):
 # ---- 楽園っぽさ（2026-12-11 まろさん「もう少し楽園っぽくしたい」→「奥に木や茂み」「明るい空と光の粒」） ----
 # 空：上は少し明るい水色、地平線の近くはあたたかい桃色がかった黄色にする
 SKY_PARA = paper((0, 0, 0), amp=3) + _grad((120, 170, 222), (250, 222, 188), 0, HORIZON)
+# 地面：楽園らしく草の緑にする（2026-12-12 まろさん「地面が茶色すぎるか？」→ Claude案。4話目だけ）
+LAND_PARA = paper((0, 0, 0), amp=7, seed=5) + _grad((150, 182, 92), (92, 132, 62), HORIZON, 1.0)
 def world_bg_para(sky, land):
-    global SKY
-    _s = SKY; SKY = SKY_PARA
+    global SKY, LAND
+    _s, _l = SKY, LAND; SKY, LAND = SKY_PARA, LAND_PARA
     try: return _world_bg_orig(sky, land)
-    finally: SKY = _s
+    finally: SKY, LAND = _s, _l
+
+_GRASS = None
+def grass(im):
+    """草の葉：地面に短い線をたくさん描く（奥ほど小さく、淡く）。一度だけ作って使い回す"""
+    global _GRASS
+    if _GRASS is None:
+        g = Image.new('RGBA', (FW, FH)); d = ImageDraw.Draw(g); rng = np.random.default_rng(21)
+        for i in range(1400):
+            y = FH * (HORIZON + 0.01 + (1 - HORIZON - 0.01) * rng.random() ** 0.8); x = FW * rng.random()
+            depth = (y / FH - HORIZON) / (1 - HORIZON); L = FH * (0.006 + 0.016 * depth) * rng.uniform(0.6, 1.2)
+            c = [(80, 128, 52), (112, 158, 66), (160, 196, 100), (70, 112, 48)][rng.integers(4)]
+            for k in (-1, 0, 1):
+                a = math.radians(rng.uniform(-25, 25) + k * 22)
+                d.line([(x, y), (x + math.sin(a) * L, y - math.cos(a) * L)], fill=c + (int(150 + 100 * depth),), width=max(1, int(1 + 3 * depth)))
+        _GRASS = g
+    im.alpha_composite(_GRASS)
+
+def put_adamo4(im, sx=1.0, sy=1.0, dy=0.0, rot=0.0, dx=0.0, **kw):
+    """put_adamo に、足もとを中心にした傾き（rot、度）と横のずれ（dx）を足したもの。アダモにも動きを（2026-12-12 まろさん）"""
+    a, an = adamo(PARTS, **kw)
+    s = FH * ADAMO_H / 1100
+    a = a.crop((0, 0, a.width, an['feet']))
+    w, h = int(a.width * s * sx), int(a.height * s * sy)
+    x0, y0 = int(FW * (ADAMO_X + dx) - an['cx'] * s * sx), int(FH * ADAMO_FEET - h + FH * dy)
+    a = a.resize((w, h), Image.LANCZOS)
+    mouth = (x0 + an['mouth'][0] * s * sx, y0 + an['mouth'][1] * s * sy); top = y0 + an['top'] * s * sy
+    if rot:
+        px, py = an['cx'] * s * sx, h
+        a = a.rotate(rot, resample=Image.BICUBIC, center=(px, py))
+        r = math.radians(rot); mx, my = mouth[0] - (x0 + px), mouth[1] - (y0 + py)
+        mouth = (x0 + px + mx * math.cos(r) + my * math.sin(r), y0 + py - mx * math.sin(r) + my * math.cos(r))
+        top = mouth[1] - (an['mouth'][1] - an['top']) * s * sy
+    im.alpha_composite(a, (x0, y0))
+    return mouth, top
 _world_bg_orig = world_bg
 
 def _far(img, k):
@@ -113,7 +149,7 @@ def compose4(t, mood, tree=1.0, fglow=1.0, drool_on=False, motes=1.0, **kw):
     global sprouts, world_bg
     _orig = sprouts
     def _sp(im, *a, **k):
-        far_trees(im)
+        far_trees(im); grass(im)
         _orig(im, *a, **k)
         r = put_tree(im, tree)
         if r and tree >= 0.999: put_fruit(im, r[0], 1.0, fglow, t)

@@ -84,22 +84,47 @@ GENV = _env([k for k in VO if k not in WHO]); AENV = _env([k for k, w in WHO.ite
 def env(e, t): return float(np.interp(t, np.arange(len(e)) / 100, e))
 
 def adamo_state(t):
+    """アダモにも動きを（2026-12-12 まろさん「アダモにも動きがほしい」）。動きの付け方はClaude"""
     talk = env(AENV, t)
     sx, sy = 1 + 0.04 * talk, (1 - 0.06 * talk) * (1 + 0.012 * math.sin(t * 3.1))
     dy = -0.012 * talk * abs(math.sin(t * 18))
+    rot = 2.5 * math.sin(t * 1.3); dx = 0.0                     # ふだんも、ゆらゆら
+    step = lambda ph, a=8: (a * math.sin(t * 9 + ph), 0, 0)
     kw = dict(expr='futsu', arms='L')
-    if 4.0 <= t < 7.6: kw['expr'] = 'odoroki'
-    if 15.2 <= t < 21.0: kw['expr'] = 'konwaku'
+    if t < 3.4:                                                  # 楽園をきょろきょろ見まわす
+        rot = 7 * math.sin(t * 2.2); sy *= 1 + 0.015 * math.sin(t * 4.4)
+    if 3.4 <= t < 7.6:                                           # 機構と木にびっくりして、ぴょんと跳んで後ずさり
+        u = t - 3.4; kw['expr'] = 'odoroki'
+        dy += -0.05 * math.exp(-u * 4) * abs(math.sin(u * 9))
+        dx = -0.05 * min(1, u / 0.6); rot = -6 * min(1, u / 0.4) + 2 * math.sin(t * 7)
+        if u < 0.8: kw.update(legR=step(0), legL=step(math.pi))
+        kw['armL'] = (-40 * min(1, u / 0.3), 0, 0)
+    if 7.6 <= t < 10.6:                                          # 「なにを食べてもよい」で、うれしくてぴょんぴょん
+        u = t - 7.6; kw['expr'] = 'oowarai'
+        dx = -0.05 * max(0, 1 - u / 0.8)
+        dy += -0.03 * abs(math.sin(u * 6)); sy *= 1 - 0.05 * max(0, math.cos(u * 12))
+        kw['armL'] = (-120 * abs(math.sin(u * 6)), 0, 0)
+    if 10.6 <= t < 15.2:                                         # 「あの実だけは」で、実をじっと見上げる
+        kw['expr'] = 'futsu'; rot = 4 + 1.5 * math.sin(t * 1.3)
+    if 15.2 <= t < 21.0:                                         # 「なんで？」と首をかしげ、腕をひろげる
+        u = t - 15.2; kw['expr'] = 'konwaku'
+        rot = -12 * min(1, u / 0.3) + 2 * math.sin(t * 1.8)
+        kw['armL'] = (40 * min(1, u / 0.3), 0, 0)
+    if 21.0 <= t < 28.6:                                         # イヴルのほうを見る
+        rot = -4 + 2 * math.sin(t * 1.3)
     drool_on = False
-    if t >= 28.6:
-        r = min(1, (t - 28.6) / 0.3); kw.update(expr='hoshigaru', armL=(-80 * r, 0, 0)); drool_on = True
-        sy *= 1 + 0.015 * math.sin(t * 9)
-    if t >= 30.2:
-        u = t - 30.2; r = min(1, u / 0.15); kw.update(expr='odoroki', armL=(-80 * (1 - r), 0, 0)); drool_on = False
-        sx *= 1 + 0.07 * math.exp(-u * 6) * math.sin(u * 30)          # びくっ
-    if t >= 31.6:
-        kw['expr'] = 'naki'; sy *= 1 + 0.02 * math.sin(t * 14)        # しくしく
-    return kw, sx, sy, dy, drool_on
+    if t >= 28.6:                                                # 「うまそう」：実に手をのばして、ぴょんぴょん跳ぶ
+        u = t - 28.6; r = min(1, u / 0.3); kw.update(expr='hoshigaru', armL=(-170 * r, -20 * r, 0)); drool_on = True
+        dy += -0.04 * abs(math.sin(u * 7)); rot = 5 * r; dx = -0.02 * r
+    if t >= 30.2:                                                # 「だめである」：びくっと跳んで後ずさり
+        u = t - 30.2; r = min(1, u / 0.15); kw.update(expr='odoroki', armL=(-170 * (1 - r), -20 * (1 - r), 0)); drool_on = False
+        sx *= 1 + 0.07 * math.exp(-u * 6) * math.sin(u * 30)
+        dy = -0.04 * math.exp(-u * 5) * abs(math.sin(u * 8)); dx = -0.02 - 0.03 * min(1, u / 0.4); rot = -8 * min(1, u / 0.3)
+    if t >= 31.6:                                                # しくしく：体をふるわせて、うつむく
+        u = t - 31.6; kw['expr'] = 'naki'
+        sy *= 1 + 0.025 * math.sin(t * 14); rot = -3 + 2.5 * math.sin(t * 22) * math.exp(-u * 0.5); dx = -0.05
+        kw['armL'] = (60, 0, 0)                                  # 腕で目をこする
+    return kw, sx, sy, dy, drool_on, rot, dx
 
 def eve_state(t):
     talk = env(EENV, t)
@@ -145,6 +170,28 @@ def draw_god_texts(im, t):
     finally:
         W, H = W0, H0
 
+# ---- カメラ（2026-12-12 まろさん「できたら全景をみせたり」）：ふだんは話す人に寄り、ところどころで全景に引く ----
+# (秒, 倍率, 画面の中心x, 中心y)。倍率1.0が全景（空のゴッドン、楽園、木、二人）。0.3秒以内に並んだ点は、ほぼカット
+CAM = [(0, 1.0, 0.5, 0.5), (7.6, 1.0, 0.5, 0.5), (10.4, 1.15, 0.45, 0.55),
+       (11.0, 1.6, 0.30, 0.50), (15.0, 1.6, 0.30, 0.50),       # 「あの実だけは」：実に寄る
+       (15.25, 1.45, 0.30, 0.74), (17.2, 1.45, 0.30, 0.74),    # 「なんで？」：アダモ
+       (17.45, 1.0, 0.5, 0.5), (20.6, 1.0, 0.5, 0.5),          # 「そういうことになっている」：全景
+       (20.85, 1.4, 0.64, 0.58), (24.6, 1.4, 0.64, 0.58),      # 「なんで置いたの？」：イヴル
+       (24.85, 1.0, 0.5, 0.5), (28.4, 1.0, 0.5, 0.5),          # 間と「かざりである」：全景
+       (28.65, 1.4, 0.32, 0.62), (30.0, 1.4, 0.32, 0.62),      # 「うまそう」：アダモと実
+       (30.15, 1.0, 0.5, 0.5), (32.2, 1.0, 0.5, 0.5),          # 「だめである」：全景
+       (32.45, 1.35, 0.30, 0.74), (33.5, 1.35, 0.30, 0.74),    # 泣くアダモ
+       (33.75, 1.2, 0.52, 0.58), (35.2, 1.32, 0.52, 0.56),     # 「ふーん」：イヴルと実へ、ゆっくり寄る
+       (35.8, 1.0, 0.5, 0.5), (99, 1.0, 0.5, 0.5)]            # 終わりの音楽：全景
+def camera(im, t):
+    z = key([(a, b) for a, b, _, _ in CAM], t); cx = key([(a, c) for a, _, c, _ in CAM], t); cy = key([(a, d) for a, _, _, d in CAM], t)
+    if 30.15 <= t < 30.6: cx += 0.006 * math.sin(t * 90) * (30.6 - t) / 0.45; cy += 0.004 * math.cos(t * 77) * (30.6 - t) / 0.45   # だめ！で画面がゆれる
+    if z <= 1.001 and abs(cx - 0.5) < 1e-3 and abs(cy - 0.5) < 1e-3: return im, (lambda m: m)
+    z = max(z, 1.0); w, h = FW / z, FH / z
+    x0 = min(max(cx * FW - w / 2, 0), FW - w); y0 = min(max(cy * FH - h / 2, 0), FH - h)
+    out = im.transform((FW, FH), Image.EXTENT, (x0, y0, x0 + w, y0 + h), Image.BICUBIC)
+    return out, (lambda m: (((m[0][0] - x0) * z, (m[0][1] - y0) * z), (m[1] - y0) * z))
+
 def make_frame(n):
     t = n / FPS * SPEED
     cur, prev, since = moods_at(t)
@@ -160,7 +207,7 @@ def make_frame(n):
     im = god(cur)
     if prev and since < 0.35 and prev != cur: im = Image.blend(god(prev), im, since / 0.35)
     im = im.resize((FW, FH), Image.BICUBIC).convert('RGBA')
-    far_trees(im)
+    far_trees(im); grass(im)
     sprouts(im, 7, 1.0, eaten=True)
     tr = put_tree(im, tree_at(t), sway=0.6 * math.sin(t * 0.9))
     if tr and t >= FRUIT_T:
@@ -172,12 +219,15 @@ def make_frame(n):
     if abs(t - FRUIT_T) < 0.4:   # 実がなる瞬間、ぱっと光る
         sparkles(im, 0.28, 0.47, 0.06, t, n=20, amt=max(0.0, 1 - abs(t - FRUIT_T) / 0.4))
     kw, sx, sy, dy, al, rot, dx = eve_state(t); me = put_eve(im, sx=sx, sy=sy, dy=dy, alpha=al, rot=rot, dx=dx, **kw)
-    kw, sx, sy, dy, dr = adamo_state(t); ma = put_adamo(im, sx=sx, sy=sy, dy=dy, **kw)
+    kw, sx, sy, dy, dr, rot, dx = adamo_state(t); ma = put_adamo4(im, sx=sx, sy=sy, dy=dy, rot=rot, dx=dx, **kw)
     if dr: drool(im, (ma[0][0], ma[0][1] + FW * 0.006 * (1 + math.sin(t * 4))))
     if 30.15 <= t < 30.6:        # 「だめである」で、赤くぱっと光る
         a = (1 - (t - 30.15) / 0.45) ** 1.5 * 0.35
         im = Image.blend(im, Image.new('RGBA', im.size, (255, 120, 90, 255)), a)
     light_motes(im, t)
+    im, cam = camera(im, t)
+    if ma: ma = cam(ma)
+    if me: me = cam(me)
     draw_god_texts(im, t)
     for t0, t1, who, txt in BTEXTS:
         m = ma if who == 'A' else me
