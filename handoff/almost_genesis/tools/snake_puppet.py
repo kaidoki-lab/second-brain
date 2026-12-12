@@ -19,6 +19,8 @@ def _load(parts):
         d['_neck'] = ((xs.min() + xs.max()) / 2, yb)
         # 節のリング：S-02 のリング（横から見た形）は穴が見えて曲がりにくいので、頭の首のリング（帯）を切り出して使う
         d['band'] = d['head'].crop((100, 266, 265, 333))
+        # 表情（S-03）：顔の部品の絵（419x412前後）の目と口を、0.75倍にして頭の前の面に乗せる
+        d['face'] = {f[11:-4]: Image.open(os.path.join(parts, f)).convert('RGBA') for f in os.listdir(parts) if f.startswith('snake_face_')}
         _P[parts] = d
     return _P[parts]
 
@@ -48,7 +50,8 @@ def _bend(can, piece, curve, s0, sw=4):
         r = sl.rotate(-ang, resample=Image.BICUBIC, expand=True)
         can.alpha_composite(r, (int(curve[i][0] - r.width / 2), int(curve[i][1] - r.height / 2)))
 
-def snake(parts, path, head_rot=0.0, tongue=0.0, order=None, pad=260):
+FACE_K, FACE_OFF, MOUTH = 0.75, (104, -4), (232, 166)     # 顔の大きさと位置、口（頭の絵の座標）
+def snake(parts, path, expr='futsu', head_rot=0.0, tongue=0.0, order=None, pad=260):
     P = _load(parts)
     pts = np.array(path, np.float64)
     x0, y0 = pts.min(0) - pad; x1, y1 = pts.max(0) + pad
@@ -83,16 +86,19 @@ def snake(parts, path, head_rot=0.0, tongue=0.0, order=None, pad=260):
         can.alpha_composite(r, (int(curve[i][0] - r.width / 2), int(curve[i][1] - r.height / 2)))
     # 頭：首の付け根を曲線の最初の点に合わせ、最初の向きに合わせて少し傾ける
     hx, hy = curve[0]
+    if expr and expr in P['face']:
+        f = P['face'][expr]; f = f.resize((int(f.width * FACE_K), int(f.height * FACE_K)), Image.LANCZOS)
+        hd = hd.copy(); hd.alpha_composite(f, FACE_OFF)
     im = hd.rotate(head_rot, resample=Image.BICUBIC, center=(nx, ny), expand=False)
     if tongue > 0:                                          # 舌：口のあたり（右下）から出す
-        tg = P['tongue']; tw = int(tg.width * tongue)
+        tg = P['tongue']; tg = tg.resize((int(tg.width * 0.7), int(tg.height * 0.7)), Image.LANCZOS); tw = int(tg.width * tongue)
         if tw > 4:
             t2 = tg.crop((tg.width - tw, 0, tg.width, tg.height)).rotate(-15, expand=True, resample=Image.BICUBIC)
-            lay = Image.new('RGBA', hd.size); lay.alpha_composite(t2, (int(hd.width * 0.66), int(hd.height * 0.66)))
-            big = Image.new('RGBA', (hd.width + t2.width, hd.height + t2.height)); big.alpha_composite(lay)
-            big.alpha_composite(im); im = big
+            big = Image.new('RGBA', (hd.width + t2.width, hd.height + t2.height))
+            big.alpha_composite(im)                         # 舌は口から、顔の上に出す
+            big.alpha_composite(t2, (int(MOUTH[0] - 4), int(MOUTH[1] - 6))); im = big
     can.alpha_composite(im, (int(hx - nx), int(hy - ny)))
-    an = dict(neck=(hx, hy), mouth=(hx - nx + hd.width * 0.6, hy - ny + hd.height * 0.68), top=hy - ny,
+    an = dict(neck=(hx, hy), mouth=(hx - nx + MOUTH[0], hy - ny + MOUTH[1]), top=hy - ny,
               cx=hx, tail=tuple(curve[-1]))
     return can, an
 
@@ -106,7 +112,7 @@ if __name__ == '__main__':
     }
     ims = []
     for k, (name, p) in enumerate(poses.items()):
-        im, an = snake(parts, p, tongue=0.8 if k == 0 else 0.0)
+        im, an = snake(parts, p, expr=['futsu', 'warudakumi', 'oowarai'][k], tongue=0.8 if k == 0 else 0.0)
         im = im.crop(im.getbbox()); ims.append(im); print(name, im.size)
     h = 700; ims = [i.resize((int(i.width * h / i.height), h), Image.LANCZOS) for i in ims]
     sheet = Image.new('RGB', (sum(i.width for i in ims) + 40 * (len(ims) + 1), h + 80), (255, 255, 255))
