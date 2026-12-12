@@ -98,7 +98,7 @@ def snake(parts, path, expr='futsu', head_rot=0.0, tongue=0.0, order=None, pad=2
             big.alpha_composite(im)                         # 舌は口から、顔の上に出す
             big.alpha_composite(t2, (int(MOUTH[0] - 4), int(MOUTH[1] - 6))); im = big
     can.alpha_composite(im, (int(hx - nx), int(hy - ny)))
-    an = dict(neck=(hx, hy), mouth=(hx - nx + MOUTH[0], hy - ny + MOUTH[1]), top=hy - ny,
+    an = dict(off=(x0, y0), neck=(hx, hy), mouth=(hx - nx + MOUTH[0], hy - ny + MOUTH[1]), top=hy - ny,
               cx=hx, tail=tuple(curve[-1]))
     return can, an
 
