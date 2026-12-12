@@ -1,7 +1,7 @@
 """5話目「そそのかし」の静止画シートを作る（あとで動画にも使う）。
 使い方: python ep05_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
 4話目の ep04_render.py（楽園、禁断の木と実、緑の地面、アダモの動き）をそのまま使い、蛇（tools/snake_puppet.py）とノイズを足す。
-ゴッドンは出ない：空の光は弱いまま（mood 'teishi'）。
+ゴッドンは出ない：光も外殻も消す（GOD_GLOW = 0）。
 """
 import sys, os, math
 import numpy as np
@@ -9,6 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 exec(open(os.path.join(HERE, 'ep04_render.py'), encoding='utf-8').read().split("\nif __name__ == '__main__':")[0])
 from snake_puppet import snake
+
+# 大きな木（2026-12-12 まろさん「もっと大きな木がいい」）：高さを画面の0.55→0.80にし、上は画面の外へ。実もそのぶん上へ
+TREE_X = 0.45; TREE_FEET = 0.76; TREE_H = 0.80
 
 SNAKE_K = 0.85       # 蛇の部品の倍率（頭の幅が画面の約29%）
 BRANCH = (0.62, 0.27)  # 蛇がからむ枝（画面の割合）
@@ -58,7 +61,7 @@ def compose5(t, snake_kw=None, adamo_kw=None, eve_kw=None, atext=None, etext=Non
         if fruit == 'tree': put_fruit(im, r[0], 1.0, 1.0, t)
     sprouts = _sp; world_bg = world_bg_para
     try:
-        im = compose3(t, 'teishi', glow=1.0, adamo_kw=None, eve_kw=None)
+        im = compose3(t, 'heijou', glow=GOD_GLOW, adamo_kw=None, eve_kw=None)
     finally:
         sprouts = _orig; world_bg = _world_bg_orig
     me = put_eve(im, **(eve_kw or dict(expr='futsu')))
@@ -76,6 +79,7 @@ def compose5(t, snake_kw=None, adamo_kw=None, eve_kw=None, atext=None, etext=Non
     if noise: im = glitch(im, noise, seed=int(t * 100))
     return im
 
+GOD_GLOW = 0.0   # ゴッドンの光と外殻：0で消える（案A。2026-12-12 まろさん「うしろにゴッドンみえてていいの？」）
 S0 = dict(head=(0.50, 0.51))
 BEATS5 = [
   ('1 やあ', dict(t=0.5, snake_kw=dict(head=(0.52, 0.43), tongue=0.9), stext='やあ')),
