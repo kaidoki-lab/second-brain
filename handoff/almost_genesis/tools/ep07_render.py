@@ -26,7 +26,9 @@ TREE_WIDE_DX = 0.09           # 引きの画で、木とふたりを右へずら
 _glow_body0, _shell_layer0 = glow_body, shell_layer
 def glow_body(t, mood, cx, cy, R):
     return _glow_body0(t, mood, cx + GOD_OFF[0] * W, cy + GOD_OFF[1] * H, R)
+GOD_OPEN = [None]             # 引きの画では機構を frame() で描かないので、殻の開き方だけをここで渡す（2026-12-13 まろさん「ゴッドンひらいてないな」）
 def shell_layer(t, cx, cy, R, mood, opened=0.0):
+    if GOD_OPEN[0] is not None: opened = GOD_OPEN[0]
     im, pos = _shell_layer0(t, cx, cy, R, mood, opened)
     return im, (pos[0] + int(GOD_OFF[0] * W), pos[1] + int(GOD_OFF[1] * H))
 
@@ -72,7 +74,7 @@ def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active
         far_trees(im); grass(im); _orig(im, *a, **k)
     sprouts = _sp; world_bg = world_bg_para
     shifted = wide != 1.0
-    if shifted: GOD_OFF[:] = GOD_WIDE
+    if shifted: GOD_OFF[:] = GOD_WIDE; GOD_OPEN[0] = min(1.0, emerge * 4)
     try:   # 引きの画では、機構は frame() で描かず（位置が真ん中のままなので）、mech_front でずらして描く
         im = compose3(t, mood, glow=glow, mech=mech, emerge=0.0 if shifted else emerge, active=0.0 if shifted else active, adamo_kw=None, eve_kw=None)
     finally:
@@ -105,7 +107,7 @@ def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active
     im.alpha_composite(sm, (int(cx - (cx + MX) * wide + tx), int(cy - (cy + M) * wide)))
     if shifted: ma, me = P(ma), P(me)
     if emerge > 0.05: mech_front(im, t, mood, mech, emerge, active, glow, shell=not shifted)
-    GOD_OFF[:] = [0.0, 0.0]
+    GOD_OFF[:] = [0.0, 0.0]; GOD_OPEN[0] = None
     light_motes(im, t, amt=0.4)
     if gtext: god_text(im, gtext, mood, size=gsize, t=t)       # 神さまの文字は、木とふたりより上に（木の葉にかくれないように）
     bs = lambda txt: min(0.06, 0.80 / max(1, len(txt)))
