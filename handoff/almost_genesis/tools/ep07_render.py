@@ -48,18 +48,28 @@ def mech_front(im, t, mood, mech, emerge, active, glow, shell=True):
     m = MECH[mech]; mw = int(W * MECH_W * k); mh = int(m.height * mw / m.width * MECH_STRETCH.get(mech, 1.0))
     if mood in ('yorokobi', 'ikari') and emerge > 0.99: mh = int(mh * (1 + 0.05 * (0.5 + 0.5 * math.sin(t * (14 if mood == 'ikari' else 8)))))
     m = m.resize((mw, mh), Image.LANCZOS); e = 1 - (1 - emerge) ** 3
-    ex = exit_y * k; top = ex - mh + mh * 0.97 * e
+    # 殻のゆれ（shell_layer と同じ傾き）に合わせて、出口の位置と機構の向きを動かす
+    # （2026-12-13 まろさん「ゴッドンの揺れに合わせて機構もうごかせない？」）
+    ang = math.sin(t * 0.7) * 4; ra = math.radians(ang)
+    scx, scy = (pos[0] + sh.width / 2) * k, (pos[1] + sh.height / 2) * k    # 殻の中心（画面）
+    d = exit_y * k - scy                                          # 殻の中心から出口まで（傾ける前）
+    ex_x, ex = scx + d * math.sin(ra), scy + d * math.cos(ra)     # 傾いた出口
+    top = -mh + mh * 0.97 * e                                     # 出口から見た機構の上のはし（まっすぐのとき）
     if mood == 'ikari': top += math.sin(t * 40) * 2 * k
     a = np.array(m).astype(np.float32); rows = np.arange(mh)[:, None] + top
-    fe = max(3, mh * 0.04); a[..., 3] *= np.clip((rows - (ex - fe)) / (2 * fe), 0, 1)
-    gc = np.array(MOODS[mood]['col'], np.float32); near = np.exp(-np.clip(rows - ex, 0, None) / (mh * 0.35))[..., None]
+    fe = max(3, mh * 0.04); a[..., 3] *= np.clip((rows + fe) / (2 * fe), 0, 1)
+    gc = np.array(MOODS[mood]['col'], np.float32); near = np.exp(-np.clip(rows, 0, None) / (mh * 0.35))[..., None]
     a[..., :3] = a[..., :3] * (1 - 0.45 * near) + gc * 0.45 * near
-    im.alpha_composite(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (int(FW * (0.5 + GOD_OFF[0]) - mw / 2), int(top)))
+    # 出口を中心にしたキャンバスに置いて、殻と同じだけ回す
+    Rc = int(mh + mw) + 4; cv = Image.new('RGBA', (2 * Rc, 2 * Rc))
+    cv.alpha_composite(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (int(Rc - mw / 2), int(Rc + top)))
+    cv = cv.rotate(ang, resample=Image.BICUBIC)
+    im.alpha_composite(cv, (int(ex_x - Rc), int(ex - Rc)))
     # 出口の光
     r = int(mw * 0.8); yy, xx = np.mgrid[-r:r, -r:r] / r
     q = xx ** 2 + (yy * 3) ** 2; al = np.exp(-q * 2.5) * 0.85 * glow
     halo = np.zeros((2 * r, 2 * r, 4), np.uint8); halo[..., :3] = np.clip(gc * 0.5 + 255 * 0.5, 0, 255).astype(np.uint8); halo[..., 3] = (al * 255).astype(np.uint8)
-    im.alpha_composite(Image.fromarray(halo), (int(FW * (0.5 + GOD_OFF[0]) - r), int(ex - r)))
+    im.alpha_composite(Image.fromarray(halo).rotate(ang, resample=Image.BICUBIC), (int(ex_x - r), int(ex - r)))
 
 WIDE_C = (0.5, 0.93)     # 引きの画で、木とふたりを小さくするときの中心（足もとの線）
 def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active=0.0, gtext=None, gsize=0.075,
