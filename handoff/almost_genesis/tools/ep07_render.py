@@ -63,7 +63,7 @@ def mech_front(im, t, mood, mech, emerge, active, glow, shell=True):
 
 WIDE_C = (0.5, 0.93)     # 引きの画で、木とふたりを小さくするときの中心（足もとの線）
 def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active=0.0, gtext=None, gsize=0.075,
-             adamo_kw=None, eve_kw=None, atext=None, etext=None, hide=False, fruit=None, noise=0.0, cover=False, ebx=0.0, wide=1.0):
+             adamo_kw=None, eve_kw=None, atext=None, etext=None, hide=False, fruit=None, noise=0.0, cover=False, ebx=0.0, wide=1.0, red=0.0):
     """fruit：None（なし）、('ground', x)（地面）、('at', (x, y))（画面の割合）、('adamo',)（アダモの口もと）
     hide：ふたりを木の幹のうしろに（幹をふたりの上にもう一度描く）
     wide：引きの画（2026-12-13 まろさん「ごっどんでたときは引きにして。木を小さくゴッドンをでかくみせて」）。
@@ -113,6 +113,7 @@ def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active
     if emerge > 0.05: mech_front(im, t, mood, mech, emerge, active, glow, shell=not shifted)
     GOD_OFF[:] = [0.0, 0.0]; GOD_OPEN[0] = None
     light_motes(im, t, amt=0.4)
+    if red > 0: im = Image.blend(im, Image.new('RGBA', im.size, (235, 35, 25, 255)), red)   # 怒りの真っ赤（文字とフキダシはそめない）
     if gtext: god_text(im, gtext, mood, size=gsize, t=t)       # 神さまの文字は、木とふたりより上に（木の葉にかくれないように）
     bs = lambda txt: min(0.06, 0.80 / max(1, len(txt)))
     if atext: balloon(im, atext, ma[0], ma[1], size=bs(atext))

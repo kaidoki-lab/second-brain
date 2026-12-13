@@ -41,10 +41,13 @@ def key(points, t):
     return points[0][1] if t < points[0][0] else points[-1][1]
 
 FADE_IN = 0.8                               # 6話目の暗転からもどる
+# 怒り（2026-12-13 まろさん「ゴッドンの怒りをわかりやすくしたい。急に真っ赤になって、その瞬間に機構をだすようにしたい」）
+ANGER = 25.1                                # 一瞬で真っ赤 → 同時に機構がポンと出る（そのまま最後に閉じるまで出ている）
+RED = (235, 35, 25)
 WIDE = [(0, 1.0), (18.0, 1.0), (19.4, 0.5), (99, 0.5)]                  # 光がもどるときに引く（ゴッドン左上、木は右下）
 GLOW = [(0, 0.0), (18.2, 0.0), (19.2, 1.0), (99, 1.0)]
-MOODLINE = [(0, 'heijou'), (22.4, 'konwaku'), (24.9, 'ikari'), (32.5, 'konwaku'), (42.55, 'ikari')]
-EMERGE = [(0, 0.0), (32.6, 0.0), (33.0, 1.0), (42.6, 1.0), (42.85, 0.0), (99, 0.0)]   # 機構がポンと出る → バッと閉じる
+MOODLINE = [(0, 'heijou'), (22.4, 'konwaku'), (ANGER, 'ikari'), (32.5, 'konwaku'), (42.55, 'ikari')]
+EMERGE = [(0, 0.0), (ANGER, 0.0), (ANGER + 0.15, 1.0), (42.6, 1.0), (42.85, 0.0), (99, 0.0)]   # 機構がポンと出る → バッと閉じる
 FLICK = (32.3, 33.0)                        # あせって光が明滅
 BITE, NOISE7 = 6.4, (6.45, 6.9)             # かぷっ、小さなノイズ
 EAT_END = 7.3                               # 実を食べおわる（実が消える）
@@ -177,6 +180,17 @@ def draw_god_texts(im, t, mood):
     finally:
         W, H = W0, H0
 
+def shake(im, ox, oy):
+    """画面をゆらす。はしに黒いすき間が出ないよう、少し拡大してからずらす"""
+    z = 1.04; cx, cy = im.width / 2, im.height / 2
+    return im.transform(im.size, Image.AFFINE, (1 / z, 0, cx - cx / z + ox, 0, 1 / z, cy - cy / z + oy), Image.BICUBIC)
+
+def red_at(t):
+    """真っ赤：画面を赤くそめる量（怒った瞬間は強く、そのあとも赤いまま）"""
+    cur = moods_at(t)[0]
+    if cur != 'ikari': return 0.0
+    return 0.22 + 0.30 * math.exp(-max(0.0, t - (ANGER if t < 42.0 else 42.55)) * 2.5)
+
 def make_frame(n):
     t = n / FPS * SPEED
     cur, prev, since = moods_at(t)
@@ -193,15 +207,18 @@ def make_frame(n):
             if who == 'E': et = txt
     noise = 0.15 * (1 - (t - NOISE7[0]) / (NOISE7[1] - NOISE7[0])) if NOISE7[0] <= t < NOISE7[1] else 0.0
     args = dict(glow=gl, mech=mech, emerge=em, active=act, adamo_kw=kwA, eve_kw=kwE, atext=at, etext=et, hide=hide,
-                fruit=fruit_at(t), noise=noise, cover=t >= COVER, ebx=0.93 if t >= 38.0 else 0.0, wide=key(WIDE, t))
+                fruit=fruit_at(t), noise=noise, cover=t >= COVER, ebx=0.93 if t >= 38.0 else 0.0, wide=key(WIDE, t), red=red_at(t))
     im = compose7(t, cur, **args)
-    if prev and since < 0.35 and prev != cur and key(GLOW, t) > 0:
+    if prev and since < 0.35 and prev != cur and key(GLOW, t) > 0 and cur != 'ikari':   # 怒りは、まぜずに一瞬で
         im = Image.blend(compose7(t, prev, **args).convert('RGBA'), im.convert('RGBA'), since / 0.35)
     im = im.convert('RGBA')
     draw_god_texts(im, t, cur)
+    if ANGER <= t < ANGER + 0.5:                                  # 怒った瞬間、画面がゆれる
+        s = (ANGER + 0.5 - t) / 0.5
+        im = shake(im, 16 * s * math.sin(t * 90), 12 * s * math.cos(t * 77))
     if DON <= t < DON + 0.35:                                     # ドン！で画面がゆれる
         s = (DON + 0.35 - t) / 0.35
-        im = im.transform(im.size, Image.AFFINE, (1, 0, 14 * s * math.sin(t * 90), 0, 1, 10 * s * math.cos(t * 77)), Image.BICUBIC)
+        im = shake(im, 14 * s * math.sin(t * 90), 10 * s * math.cos(t * 77))
     if t < FADE_IN:
         im = Image.blend(Image.new('RGB', im.size, 'black'), im.convert('RGB'), t / FADE_IN)
     im.convert('RGB').save(os.path.join(OUTDIR, 'frames', f'{n:04d}.png'))
@@ -244,9 +261,9 @@ def make_audio(path):
     for k in range(8):                                                               # とことこ（木のうしろへ）
         put(fade(noise(0.05, 0.06, lp=0.3, seed=90 + k), 0, 0.03), 14.5 + k * 0.38)
     put(sweep(200, 600, 1.0, 0.08), 18.2)                                           # 光がもどる
-    put(tone(110, 1.2, 0.12, attack=0.3, decay=0.8), 24.9)                           # 怒り
+    put(sweep(90, 40, 0.8, 0.45, decay=0.4), ANGER); put(fade(noise(0.4, 0.2, lp=0.05, seed=78), 0, 0.3), ANGER)     # 怒り（ゴゴッ）
     for k in range(5): put(sweep(900, 1300, 0.05, 0.06), FLICK[0] + k * 0.14)       # 明滅
-    put(sweep(250, 900, 0.18, 0.25, decay=0.15), 32.6); put(fade(noise(0.12, 0.2, lp=0.3, seed=75), 0, 0.08), 32.95)   # ポン！
+    put(sweep(250, 900, 0.18, 0.25, decay=0.15), ANGER + 0.05); put(fade(noise(0.12, 0.2, lp=0.3, seed=75), 0, 0.08), ANGER + 0.15)   # ポン！
     put(sweep(1500, 300, 0.2, 0.2, decay=0.12), 42.6); put(fade(noise(0.15, 0.3, lp=0.2, seed=76), 0, 0.1), 42.8)      # バッ（殻を閉じる）
     put(sweep(120, 45, 0.6, 0.6, decay=0.25), DON); put(fade(noise(0.25, 0.25, lp=0.05, seed=77), 0, 0.2), DON)       # ドン！
     mix *= np.interp(tt, [0, END - 1.5, END], [1, 1, 0])
