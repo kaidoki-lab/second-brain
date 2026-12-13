@@ -74,7 +74,8 @@ def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active
         far_trees(im); grass(im); _orig(im, *a, **k)
     sprouts = _sp; world_bg = world_bg_para
     shifted = wide != 1.0
-    if shifted: GOD_OFF[:] = GOD_WIDE; GOD_OPEN[0] = min(1.0, emerge * 4)
+    wu = min(1.0, (1.0 - wide) / 0.5)                # 引きの度合い 0〜1（動画で、だんだん引くとき）
+    if shifted: GOD_OFF[:] = [GOD_WIDE[0] * wu, GOD_WIDE[1] * wu]; GOD_OPEN[0] = min(1.0, emerge * 4)
     try:   # 引きの画では、機構は frame() で描かず（位置が真ん中のままなので）、mech_front でずらして描く
         im = compose3(t, mood, glow=glow, mech=mech, emerge=0.0 if shifted else emerge, active=0.0 if shifted else active, adamo_kw=None, eve_kw=None)
     finally:
@@ -98,10 +99,13 @@ def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active
         if fruit[0] == 'ground': put_fruit(lay, (fruit[1] * FW, 0.92 * FH - fh * 0.5), 0.74, 0.5, t, swing=60)
         if fruit[0] == 'at': put_fruit(lay, (fruit[1][0] * FW, fruit[1][1] * FH), 0.74, 0.8, t)
         if fruit[0] == 'adamo': put_fruit(lay, (ma[0][0] + FW * 0.03, ma[0][1] - fh * 0.5), 0.6, 0.8, t)
+        if fruit[0] == 'lerp':                       # ('lerp', (x, y), u)：画面の割合の位置から、アダモの口もとへ u だけ近づける
+            p0 = (fruit[1][0] * FW, fruit[1][1] * FH); p1 = (ma[0][0] + FW * 0.03, ma[0][1] - fh * 0.5); u = fruit[2]
+            put_fruit(lay, (p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u), 0.74 - 0.14 * u, 0.8, t)
     tall.alpha_composite(lay, (MX, M))
     if hide: tree_on(tall)                           # 木の幹を、ふたりの上にもう一度描く
     cx, cy = WIDE_C[0] * FW, WIDE_C[1] * FH
-    tx = FW * TREE_WIDE_DX if shifted else 0
+    tx = FW * TREE_WIDE_DX * wu
     P = lambda m: (((m[0][0] - cx) * wide + cx + tx, (m[0][1] - cy) * wide + cy), (m[1] - cy) * wide + cy)
     sm = tall.resize((int(tall.width * wide), int(tall.height * wide)), Image.LANCZOS) if shifted else tall
     im.alpha_composite(sm, (int(cx - (cx + MX) * wide + tx), int(cy - (cy + M) * wide)))
