@@ -248,7 +248,7 @@ def make_audio(path):
     for k in range(5): put(sweep(900, 1300, 0.05, 0.06), FLICK[0] + k * 0.14)       # 明滅
     put(sweep(250, 900, 0.18, 0.25, decay=0.15), 32.6); put(fade(noise(0.12, 0.2, lp=0.3, seed=75), 0, 0.08), 32.95)   # ポン！
     put(sweep(1500, 300, 0.2, 0.2, decay=0.12), 42.6); put(fade(noise(0.15, 0.3, lp=0.2, seed=76), 0, 0.1), 42.8)      # バッ（殻を閉じる）
-    don = sweep(120, 45, 0.6, 0.6, decay=0.25) + fade(noise(0.25, 0.25, lp=0.05, seed=77), 0, 0.2); put(don, DON)       # ドン！
+    put(sweep(120, 45, 0.6, 0.6, decay=0.25), DON); put(fade(noise(0.25, 0.25, lp=0.05, seed=77), 0, 0.2), DON)       # ドン！
     mix *= np.interp(tt, [0, END - 1.5, END], [1, 1, 0])
     if SPEED != 1.0:
         tmp, fast = path + '.bed.wav', path + '.bedfast.wav'
