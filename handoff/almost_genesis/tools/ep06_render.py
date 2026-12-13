@@ -1,7 +1,7 @@
 """6話目「つんつん」の静止画シートを作る（あとで動画にも使う）。
 使い方: python ep06_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
 5話目の ep05_render.py（楽園、大きな木、蛇、ゴッドンを消す）をそのまま使い、
-ふたりを近づけて、指でつつく手、転がる、アダモの一瞬の変身（モザイク）を足す。
+ふたりを近づけて、指でつつく手、転がる、アダモの一瞬の変身（頭がふくらんで上に伸びる）を足す。
 """
 import sys, os, math
 import numpy as np
@@ -13,48 +13,76 @@ from PIL import ImageDraw, ImageFilter
 # ふたりを近づける（3話目からの位置はアダモ0.30、イヴル0.68。つつき合えるように寄せる）
 ADX, EDX = 0.04, -0.05
 
-# ---- アダモの一瞬の変身（2026-12-12 まろさん「アダモが一瞬だけ男性器のかたちになる 本当に一瞬だけ 土の部分が」→「モザイクをかける方で」）----
-# 土の体の下のほうが、イヴルのほう（画面の右）へにゅっと伸びる。形が出ている間は必ずモザイクをかける
+# ---- アダモの一瞬の変身（2026-12-12 まろさん「アダモが一瞬だけ男性器のかたちになる 本当に一瞬だけ 土の部分が」→「モザイクをかける方で」→ 2026-12-13「モザイクじゃなくて頭がふくらんで上に伸びるようにできない？」）----
+# 頭（土の体）がふくらんで上に伸びる。モザイクはやめた（2026-12-13 まろさん）
 _adamo_orig = adamo
-MOSAIC = 64          # モザイクの目の大きさ（アダモの部品の座標。画面では約30ピクセル）
 def _clay():
     import adamo_puppet; P, J, body, F = adamo_puppet._load(PARTS)
     b = np.array(body); a = b[..., 3] > 200
     ys, xs = np.nonzero(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
     return body.crop((x0 + (x1 - x0) // 4, y0 + (y1 - y0) // 2, x1 - (x1 - x0) // 4, y1 - (y1 - y0) // 8))
+PAD = 900            # 上に伸びるぶん、部品の絵を上に広げる
 def adamo(parts, morph=0.0, **kw):
-    can, an = _adamo_orig(parts, **kw)
-    if morph <= 0 or not an: return can, an
-    O_ = an['top'] - 12                       # 部品の余白
-    bx, by = 170 + O_, 12 + O_                # 体の部品の左上
-    L = 330 * morph; Wd = 118                 # 伸びる長さと太さ
-    root = (bx + 640, by + 600)               # 体の右下から
-    ang = math.radians(-28)                   # 少し上向き
-    sh = Image.new('L', can.size, 0); d = ImageDraw.Draw(sh)
-    ex, ey = root[0] + L * math.cos(ang), root[1] + L * math.sin(ang)
-    nx, ny = -math.sin(ang) * Wd / 2, math.cos(ang) * Wd / 2
-    d.polygon([(root[0] + nx, root[1] + ny), (ex + nx, ey + ny), (ex - nx, ey - ny), (root[0] - nx, root[1] - ny)], fill=255)
-    r = Wd * 0.62; d.ellipse((ex - r, ey - r, ex + r, ey + r), fill=255)
-    rb = 78 * min(1, morph * 1.5)
-    for k in (-1, 1): d.ellipse((root[0] - 20 - rb, root[1] + k * 55 - rb + 30, root[0] - 20 + rb, root[1] + k * 55 + rb + 30), fill=255)
-    sh = sh.filter(ImageFilter.GaussianBlur(3))
-    tex = _clay().resize((can.width // 3, can.height // 3))
-    big = Image.new('RGBA', can.size)
-    for yy in range(0, can.height, tex.height):
-        for xx in range(0, can.width, tex.width): big.paste(tex, (xx, yy))
-    big.putalpha(sh)
-    can = can.copy(); can.alpha_composite(big)
-    # モザイク：伸びた所とそのまわりを、粗い四角にする（形がはっきり見えないように）
-    x0 = int(min(root[0], ex) - r - 40); x1 = int(max(root[0], ex) + r + 40)
-    y0 = int(min(root[1], ey) - r - 60); y1 = int(max(root[1], ey) + rb + 140)
-    x0, y0 = max(0, x0), max(0, y0); x1, y1 = min(can.width, x1), min(can.height, y1)
-    reg = can.crop((x0, y0, x1, y1))
-    sm = reg.resize((max(1, (x1 - x0) // MOSAIC), max(1, (y1 - y0) // MOSAIC)), Image.BILINEAR)
-    reg = sm.resize(reg.size, Image.NEAREST)
-    a = np.array(reg); a[..., 3] = np.where(a[..., 3] > 40, 255, 0)   # 四角のふちをはっきり
-    can.paste(Image.fromarray(a), (x0, y0))
+    """morph：0〜1。土の体（頭）が、ぷくっとふくらんでから、上へにゅーっと伸びる。てっぺんは丸くふくらみ、まんなかは少し細い
+    2026-12-13 まろさん「アダモ変形するの頭の部分にしたい」→「モザイクじゃなくて頭がふくらんで上に伸びるようにできない？」"""
+    if morph <= 0: return _adamo_orig(parts, **kw)
+    import adamo_puppet
+    P, J, body, F = adamo_puppet._load(parts)
+    adamo_puppet._cache[parts] = (P, J, Image.new('RGBA', body.size), F)      # 土の体を消して、手足だけ描く
+    try: can0, an = _adamo_orig(parts, **dict(kw, face=False))
+    finally: adamo_puppet._cache[parts] = (P, J, body, F)
+    O_ = an['top'] - 12; bx, by = 170 + O_, 12 + O_; bw, bh = body.size
+    # 土の体（顔はあとで乗せる）
+    hb = body.copy(); expr = kw.get('expr', 'futsu')
+    # ふくらむ（0〜0.35）→ 伸びて形になる（0.35〜1）
+    sw = 1 + 0.18 * min(1, morph / 0.35)
+    st = max(0.0, (morph - 0.35) / 0.65); st = st * st * (3 - 2 * st)
+    nh = int(bh * (1 + 1.0 * st))
+    capH, capW, shW = bh * 0.66, bw * 1.30, bw * 0.62        # 形：大きくふくらんだ丸い先、くびれ、太い棒（2026-12-13 まろさん「あたまのさきをふくらませてほしい」）
+    def target(y):                                            # y：上からのピクセル。幅（ピクセル）を返す
+        c = capH * 0.52; r = capH * 0.52
+        if y < capH:
+            w = capW * math.sqrt(max(0.0, 1 - ((y - c) / r) ** 2))   # まるい玉
+            return max(w, shW) if y > c else w
+        v = (y - capH) / (nh - capH)
+        return shW + (bw * sw - shW) * max(0.0, (v - 0.75) / 0.25) ** 2      # 足もとに向かって元の幅にもどる
+    src = np.array(hb); a_src = src[..., 3] > 128
+    W2 = int(max(bw * sw, capW) * 1.08) + 2; out = np.zeros((nh, W2, 4), np.uint8)
+    ys_src = np.nonzero(a_src.any(1))[0]
+    for y in range(nh):
+        u = y / nh
+        sy0 = min(bh - 1, int(u * bh))                                  # ふくらむだけのとき
+        sy1 = int(bh * (0.28 + 0.6 * (y / nh)))                         # 形のとき：体のまんなかの土をつかう
+        sy = int(sy0 + (sy1 - sy0) * st)
+        row = src[sy]; xs = np.nonzero(row[:, 3] > 128)[0]
+        if len(xs) == 0: continue
+        w0 = (xs[-1] - xs[0] + 1) * sw if st < 1 else 0
+        w = int(w0 + (target(y) - w0) * st) if st > 0 else int(w0)
+        if w < 2: continue
+        seg = Image.fromarray(row[xs[0]:xs[-1] + 1][None]).resize((w, 1), Image.BILINEAR)
+        x0 = (W2 - w) // 2; out[y, x0:x0 + w] = np.array(seg)[0]
+    o = Image.fromarray(out)
+    if st > 0:                                                # ふちをなめらかに、輪郭の線
+        al = o.getchannel('A').filter(ImageFilter.GaussianBlur(2)).point(lambda v: 255 if v > 120 else 0)
+        edge = al.filter(ImageFilter.MaxFilter(1)).point(lambda v: v)
+        o.putalpha(al)
+        ring = Image.fromarray(((np.array(al.filter(ImageFilter.MaxFilter(7))) > 0) & (np.array(al.filter(ImageFilter.MinFilter(7))) == 0)).astype(np.uint8) * 255)
+        line = Image.new('RGBA', o.size, (110, 55, 25, 0)); line.putalpha(ring.point(lambda v: int(v * 0.75)))
+        o = Image.composite(o, Image.new('RGBA', o.size), al); o.alpha_composite(line)
+        # かさのふち（くびれ）の線
+        d = ImageDraw.Draw(o); cx2 = W2 / 2
+        d.arc((cx2 - shW * 0.62, capH * 0.86, cx2 + shW * 0.62, capH * 1.06), 15, 165, fill=(110, 55, 25, 200), width=6)
+    if expr in F:                                             # 顔は、てっぺんの丸い所に乗せる
+        f = F[expr]; k = 282 / (f.width / 2) * (1 - 0.15 * st); f = f.resize((int(f.width * k), int(f.height * k)), Image.LANCZOS)
+        fy = (292 - 12) * (1 - st) + capH * 0.50 * st
+        o.alpha_composite(f, (int(W2 / 2 - f.width / 2), int(fy - f.height / 2)))
+    out = np.array(o)
+    hb2 = Image.fromarray(out)
+    can = Image.new('RGBA', (can0.width, can0.height + PAD)); can.alpha_composite(can0, (0, PAD))
+    can.alpha_composite(hb2, (int(bx + bw / 2 - W2 / 2), int(PAD + by + bh - nh)))
+    an = dict(an); an['feet'] += PAD; an['top'] = an['top'] + PAD - (nh - bh)
+    an['mouth'] = (an['mouth'][0], an['mouth'][1] + PAD - (nh - bh) * 0.5)
     return can, an
-
 
 # ---- 転がる：体ごと大きく傾けても切れないように、回した絵を広げてから置く ----
 _put_adamo4_orig, _put_eve_orig = put_adamo4, put_eve
@@ -96,7 +124,7 @@ BEATS6 = [
   ('7 おもしろい', dict(t=18.5, adamo_kw=dict(expr='oowarai', **POKE_A), atext='おもしろい。')),
   ('8 やめろ', dict(t=21.5, eve_kw=dict(expr='ikari'), etext='やめろ。')),
   ('9 つつき返す', dict(t=24.0, eve_kw=dict(expr='warudakumi', **POKE_E), adamo_kw=dict(expr='odoroki'))),
-  ('10 ぽよん（モザイク）', dict(t=27.0, eve_kw=dict(expr='warai', **POKE_E), adamo_kw=dict(expr='oowarai', morph=1.0))),
+  ('10 にゅーっ', dict(t=27.0, eve_kw=dict(expr='warai', **POKE_E), adamo_kw=dict(expr='oowarai', morph=1.0))),
   ('10b 転がる', dict(t=29.5, eve_kw=dict(expr='warai', lie=(0.58, 0.79, -82), **POKE_E), adamo_kw=dict(expr='oowarai', lie=(0.30, 0.88, 78), **POKE_A))),
   ('11 知恵を', dict(t=33.0, snake_kw=SNAKE_TOP, stext='知恵をあたえたんだけどなぁ……。',
                     eve_kw=dict(expr='kusuguttai', **POKE_E), adamo_kw=dict(expr='oowarai', **POKE_A))),
