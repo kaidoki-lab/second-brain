@@ -26,6 +26,11 @@ def mech_front(im, t, mood, mech, emerge, active, glow):
     sh, pos = shell_layer(t, cx, cy, R, mood, opened=min(1.0, emerge * 4))
     exit_y = pos[1] + sh.height * SHELL_EXIT
     k = FW / W                                                    # ゴッドンの絵の大きさ → 画面
+    # 殻の下の部分（コートのように左右に開く板）も、木の前に重ねる。上は木の葉にかくれたまま
+    shp = sh.resize((int(sh.width * k), int(sh.height * k)), Image.LANCZOS); sa = np.array(shp).astype(np.float32)
+    ys = np.arange(shp.height)[:, None] + pos[1] * k
+    sa[..., 3] *= np.clip((ys - (exit_y * k - FH * 0.16)) / (FH * 0.05), 0, 1) * 0.95
+    im.alpha_composite(Image.fromarray(sa.astype(np.uint8)), (int(pos[0] * k), int(pos[1] * k)))
     m = MECH[mech]; mw = int(W * MECH_W * k); mh = int(m.height * mw / m.width * MECH_STRETCH.get(mech, 1.0))
     if mood in ('yorokobi', 'ikari') and emerge > 0.99: mh = int(mh * (1 + 0.05 * (0.5 + 0.5 * math.sin(t * (14 if mood == 'ikari' else 8)))))
     m = m.resize((mw, mh), Image.LANCZOS); e = 1 - (1 - emerge) ** 3
@@ -98,7 +103,7 @@ BEATS7 = [
                   adamo_kw=dict(expr='odoroki', **A1), gtext=[('へび？ そんなの、', 0.09), ('つくってないのである……やば', 0.15)], gsize=0.06)),
   ('12 はずかしい', dict(t=36.0, glow=1.0, mood='konwaku', mech='mech_4_kaiho', emerge=1.0, active=0.9, eve_kw=dict(expr='odoroki'), cover=True, ebx=0.93,
                        adamo_kw=dict(expr='futsu', **A1), etext='……あっちのほうが、はずかしい')),
-  ('13 みるな', dict(t=38.5, glow=1.0, mood='ikari', mech='mech_1_shuno', emerge=0.1, active=0.8, eve_kw=dict(expr='akire'),
+  ('13 みるな', dict(t=38.5, glow=1.0, mood='ikari', mech='mech_1_shuno', emerge=0.08, active=0.8, eve_kw=dict(expr='akire'),
                     adamo_kw=dict(expr='futsu', **A1), gtext=[('み、みるなである！', 0.12)])),
 ]
 
