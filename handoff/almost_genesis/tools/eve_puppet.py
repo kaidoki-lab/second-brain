@@ -19,6 +19,7 @@ TJ = {'shL': (62, 195), 'shR': (456, 195), 'hipL': (128, 665), 'hipR': (387, 665
 FACE_C, FACE_R = (442, 465), 155
 BANG_DOWN = ('futsu', 'warudakumi', 'uttori')
 O = 200
+COAT_W, COAT_SHY = 186, 265 / 1159   # コートのはば（この絵の座標）と、肩の高さ（コートの絵の高さに対する割合）
 _cache = {}
 
 def _load(parts):
@@ -43,7 +44,8 @@ def _face_head(parts, expr):
     return c
 
 def eve(parts, expr='futsu', armR=(-6, 4, 0), armL=(-6, 4, 0), hand='hand_open', handL=None,
-        legR=(0, 0, 0), legL=(0, 0, 0), tilt=0):
+        legR=(0, 0, 0), legL=(0, 0, 0), tilt=0, coat=None):
+    """coat：8話目のコート（透過PNGの Image）。胴体の上、頭の下に重ねる"""
     P, head, tor, BD, BU, F = _load(parts)
     def rend(i, m, k):
         im = P[i]; (tx, ty), b = J[i]
@@ -69,6 +71,9 @@ def eve(parts, expr='futsu', armR=(-6, 4, 0), armL=(-6, 4, 0), hand='hand_open',
     for big, p in chain([5, 6, 7], J2('hipL'), legR, False, KL) + chain([5, 6, 7], J2('hipR'), [-a for a in legL], True, KL): can.alpha_composite(big, p)
     for big, p in chain([0, 1, h1], J2('shL'), armR, False, K) + chain([0, 1, h2], J2('shR'), [-a for a in armL], True, K): can.alpha_composite(big, p)
     can.alpha_composite(T, (int(tx), int(ty)))
+    if coat is not None:   # 8話目「ふく」：コートの肩（絵の上から COAT_SHY の高さ）を、イヴルの肩の高さにそろえる（2026-12-14 まろさん「右で、かたのいちあわせて」）
+        cw = int(COAT_W); cc = coat.resize((cw, int(coat.height * cw / coat.width)), Image.LANCZOS)
+        can.alpha_composite(cc, (int(tx + 258 * S - cw / 2), int(J2('shL')[1] - cc.height * COAT_SHY)))
     hd = _face_head(parts, expr); Hd = hd.resize((int(hd.width * HS), int(hd.height * HS)), Image.LANCZOS)
     nx, ny = tx + 258 * S, ty + 8 * S + 12
     D = int(2 * math.hypot(*Hd.size)); big = Image.new('RGBA', (D, D)); big.paste(Hd, (int(D / 2 - 440 * HS), int(D / 2 - 575 * HS)))
