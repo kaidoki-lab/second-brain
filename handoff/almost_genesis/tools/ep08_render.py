@@ -20,8 +20,7 @@ def put_bucket(lay, ma, drop=1.0):
     lay.alpha_composite(b, (int(ma[0][0] - w / 2), int(bottom - b.height)))
 def put_coat_a(lay, ma):
     """アダモのコート：顔の穴から顔が見える（確認用 assets/prop_coat_adamo_check_v1.png の右の大きさ）"""
-    w = int(FW * 0.322); c = COAT_A.resize((w, int(COAT_A.height * w / COAT_A.width)), Image.LANCZOS)
-    lay.alpha_composite(c, (int(ma[0][0] - w / 2), int(ma[0][1] - FH * 0.025 - c.height * 0.24)))
+    x0, y0, c = coat_a_box(ma); lay.alpha_composite(c, (x0, y0))
 def put_leaf(lay, pos, ang=0.0, k=1.0):
     """葉っぱ1枚（pos：画面の割合）"""
     w = int(FW * 0.07 * k); l = LEAF.resize((w, int(LEAF.height * w / LEAF.width)), Image.LANCZOS).rotate(ang, expand=True, resample=Image.BICUBIC)
@@ -54,19 +53,28 @@ def props(bucket=False, coatA=False, leaf=None):
         if leaf: put_leaf(lay, *leaf)
     return f
 
-COAT_CUT = 105               # アダモの土の体の、上から何ピクセルをコートで隠すか（体の絵の座標）
 _adamo_nocoat = adamo
 def adamo(parts, coat=False, **kw):
-    """coat=True：コートを着ている。頭のてっぺんと腕はコートの中なので描かない
+    """coat=True：コートを着ている。腕はコートの中なので描かない（頭は put_adamo4 でコートの形に合わせてかくす）
     2026-12-14 まろさん「アダモスーツからはみだしてるな」→ 頭と腕をかくす"""
-    if not coat: return _adamo_nocoat(parts, **kw)
-    import adamo_puppet
-    P, J, body, F = adamo_puppet._load(parts)
-    b = body.copy(); a = np.array(b); g = np.clip((np.arange(a.shape[0]) - COAT_CUT) / 12.0, 0, 1)
-    a[..., 3] = (a[..., 3] * g[:, None]).astype(np.uint8); b = Image.fromarray(a)
-    adamo_puppet._cache[parts] = (P, J, b, F)
-    try: return _adamo_nocoat(parts, **dict(kw, arms=''))
-    finally: adamo_puppet._cache[parts] = (P, J, body, F)
+    return _adamo_nocoat(parts, **(dict(kw, arms='') if coat else kw))
+def coat_a_box(ma):
+    """アダモのコートの位置（左、上）と絵（put_coat_a と同じ）"""
+    w = int(FW * 0.322); c = COAT_A.resize((w, int(COAT_A.height * w / COAT_A.width)), Image.LANCZOS)
+    return int(ma[0][0] - w / 2), int(ma[0][1] - FH * 0.025 - c.height * 0.24), c
+_put_adamo4_nocoat = put_adamo4
+def put_adamo4(im, **kw):
+    """コートを着ているときは、アダモをいったん別の板に描き、コートの形の外にはみ出たところ（頭のかど）を消してから重ねる。
+    コートの下（足）はそのまま。2026-12-14 まろさん「頭が垂直にきれていて」「かどがでてる」"""
+    if not kw.get('coat'): return _put_adamo4_nocoat(im, **kw)
+    tmp = Image.new('RGBA', im.size); ma = _put_adamo4_nocoat(tmp, **kw)
+    x0, y0, c = coat_a_box(ma)
+    m = Image.new('L', im.size, 0); from scipy.ndimage import binary_fill_holes
+    sil = Image.fromarray((binary_fill_holes(np.array(c.getchannel('A')) > 128) * 255).astype(np.uint8))   # 顔の穴は埋める
+    m.paste(sil.filter(ImageFilter.MinFilter(5)), (x0, y0))
+    m.paste(255, (0, y0 + int(c.height * 0.85), im.size[0], im.size[1]))
+    a = np.array(tmp); a[..., 3] = (a[..., 3].astype(np.uint16) * np.array(m) // 255).astype(np.uint8)
+    im.alpha_composite(Image.fromarray(a)); return ma
 
 W5 = 0.5                     # 引きの画（ゴッドンが出ている間ずっと）
 CE = dict(coat=COAT_E)
