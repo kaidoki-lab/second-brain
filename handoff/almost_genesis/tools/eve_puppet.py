@@ -19,7 +19,7 @@ TJ = {'shL': (62, 195), 'shR': (456, 195), 'hipL': (128, 665), 'hipR': (387, 665
 FACE_C, FACE_R = (442, 465), 155
 BANG_DOWN = ('futsu', 'warudakumi', 'uttori')
 O = 200
-COAT_W, COAT_SHY = 220, 265 / 1159   # コートのはば（この絵の座標）と、肩の高さ（コートの絵の高さに対する割合）
+COAT_W, COAT_SHY = 245, 265 / 1159   # コートのはば（この絵の座標）と、肩の高さ（コートの絵の高さに対する割合）
 _cache = {}
 
 def _load(parts):
