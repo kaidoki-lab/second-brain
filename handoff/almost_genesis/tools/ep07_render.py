@@ -71,9 +71,10 @@ def mech_front(im, t, mood, mech, emerge, active, glow, shell=True):
     halo = np.zeros((2 * r, 2 * r, 4), np.uint8); halo[..., :3] = np.clip(gc * 0.5 + 255 * 0.5, 0, 255).astype(np.uint8); halo[..., 3] = (al * 255).astype(np.uint8)
     im.alpha_composite(Image.fromarray(halo).rotate(ang, resample=Image.BICUBIC), (int(ex_x - r), int(ex - r)))
 
+LAST = [None, None]      # 最後に描いたふたりの口もと（アダモ、イヴル）
 WIDE_C = (0.5, 0.93)     # 引きの画で、木とふたりを小さくするときの中心（足もとの線）
 def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active=0.0, gtext=None, gsize=0.075,
-             adamo_kw=None, eve_kw=None, atext=None, etext=None, hide=False, fruit=None, noise=0.0, cover=False, ebx=0.0, wide=1.0, red=0.0):
+             adamo_kw=None, eve_kw=None, atext=None, etext=None, hide=False, fruit=None, noise=0.0, cover=False, ebx=0.0, wide=1.0, red=0.0, extra=None):
     """fruit：None（なし）、('ground', x)（地面）、('at', (x, y))（画面の割合）、('adamo',)（アダモの口もと）
     hide：ふたりを木の幹のうしろに（幹をふたりの上にもう一度描く）
     wide：引きの画（2026-12-13 まろさん「ごっどんでたときは引きにして。木を小さくゴッドンをでかくみせて」）。
@@ -104,6 +105,7 @@ def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active
     if not a.get('lie'): a['dx'] = a.get('dx', 0) + ADX
     me = put_eve(lay, **e); ma = put_adamo4(lay, **a)
     if cover: eye_hand(lay, me[0])
+    if extra: extra(lay, ma, me)                     # 8話目：バケツ、葉っぱ、アダモのコートなど（ふたりの絵の座標で）
     fh = FW * FRUIT_W * 0.74 * FRUIT.height / FRUIT.width
     if fruit:
         if fruit[0] == 'ground': put_fruit(lay, (fruit[1] * FW, 0.92 * FH - fh * 0.5), 0.74, 0.5, t, swing=60)
@@ -125,6 +127,7 @@ def compose7(t, mood='heijou', glow=0.0, mech='mech_1_shuno', emerge=0.0, active
     light_motes(im, t, amt=0.4)
     if red > 0: im = Image.blend(im, Image.new('RGBA', im.size, (235, 35, 25, 255)), red)   # 怒りの真っ赤（文字とフキダシはそめない）
     if gtext: god_text(im, gtext, mood, size=gsize, t=t)       # 神さまの文字は、木とふたりより上に（木の葉にかくれないように）
+    LAST[:] = [ma, me]                               # 8話目：寄ったあとにフキダシを描くため
     bs = lambda txt: min(0.06, 0.80 / max(1, len(txt)))
     if atext: balloon(im, atext, ma[0], ma[1], size=bs(atext))
     if etext: balloon(im, etext, me[0], (FH * ebx if ebx else me[1]), size=bs(etext))   # ebx：フキダシの下のはしを、画面のこの高さに
