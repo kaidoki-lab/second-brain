@@ -74,6 +74,8 @@ def eve(parts, expr='futsu', armR=(-6, 4, 0), armL=(-6, 4, 0), hand='hand_open',
     if coat is not None:   # 8話目「ふく」：コートの肩（絵の上から COAT_SHY の高さ）を、イヴルの肩の高さにそろえる（2026-12-14 まろさん「右で、かたのいちあわせて」）
         cw = int(COAT_W); cc = coat.resize((cw, int(coat.height * cw / coat.width)), Image.LANCZOS)
         can.alpha_composite(cc, (int(tx + 258 * S - cw / 2), int(J2('shL')[1] - cc.height * COAT_SHY)))
+        # 腕のつけ根はコートの上に（2026-12-14 まろさん「腕の付け根をコートの上にしてほしい」）：腕をもう一度、コートの上に描く
+        for big, p in chain([0, 1, h1], J2('shL'), armR, False, K) + chain([0, 1, h2], J2('shR'), [-a for a in armL], True, K): can.alpha_composite(big, p)
     hd = _face_head(parts, expr); Hd = hd.resize((int(hd.width * HS), int(hd.height * HS)), Image.LANCZOS)
     nx, ny = tx + 258 * S, ty + 8 * S + 12
     D = int(2 * math.hypot(*Hd.size)); big = Image.new('RGBA', (D, D)); big.paste(Hd, (int(D / 2 - 440 * HS), int(D / 2 - 575 * HS)))
