@@ -178,6 +178,7 @@ def make_frame(n):
     for a, b in FLICK:
         if a <= t < b: gl *= 0.6 + 0.4 * (1 if math.sin(t * 23) + 0.6 * math.sin(t * 57) > 0 else 0)
     kwA, fa = adamo_state(t); kwE, fe = eve_state(t)
+    if t >= COATS_T: kwA = dict(kwA, coat=True)
     hide = fa < 0.905 and fe < 0.905
     args = dict(glow=gl, mech=mech, emerge=em, active=act, adamo_kw=kwA, eve_kw=kwE, hide=hide, wide=0.5,
                 extra=props(bucket=bucket_at(t), coatA=t >= COATS_T, leaf=leaf_at(t)))

@@ -54,6 +54,20 @@ def props(bucket=False, coatA=False, leaf=None):
         if leaf: put_leaf(lay, *leaf)
     return f
 
+COAT_CUT = 105               # アダモの土の体の、上から何ピクセルをコートで隠すか（体の絵の座標）
+_adamo_nocoat = adamo
+def adamo(parts, coat=False, **kw):
+    """coat=True：コートを着ている。頭のてっぺんと腕はコートの中なので描かない
+    2026-12-14 まろさん「アダモスーツからはみだしてるな」→ 頭と腕をかくす"""
+    if not coat: return _adamo_nocoat(parts, **kw)
+    import adamo_puppet
+    P, J, body, F = adamo_puppet._load(parts)
+    b = body.copy(); a = np.array(b); g = np.clip((np.arange(a.shape[0]) - COAT_CUT) / 12.0, 0, 1)
+    a[..., 3] = (a[..., 3] * g[:, None]).astype(np.uint8); b = Image.fromarray(a)
+    adamo_puppet._cache[parts] = (P, J, b, F)
+    try: return _adamo_nocoat(parts, **dict(kw, arms=''))
+    finally: adamo_puppet._cache[parts] = (P, J, body, F)
+
 W5 = 0.5                     # 引きの画（ゴッドンが出ている間ずっと）
 CE = dict(coat=COAT_E)
 BEATS8 = [
@@ -67,17 +81,17 @@ BEATS8 = [
                     gtext=[('ジェネっ！！', 0.12)], atext='……くらい', extra=props(bucket=True))),
   ('6 ちいさい', dict(zoom=True, t=18.0, glow=1.2, mood='konwaku', mech='mech_6_hoshutsu', emerge=1.0, active=0.9, eve_kw=dict(expr='akire'), adamo_kw=dict(expr='futsu', **A1), wide=W5,
                    gtext=[('……ちがったのである', 0.09), ('ジェネっ！！', 0.15)], etext='ちいさい', ebx=0.93, extra=props(bucket=True, leaf=((0.66, 0.70), 25, 1.8)))),
-  ('7 あったかい', dict(zoom=True, t=23.0, glow=1.8, mood='yorokobi', mech='mech_6_hoshutsu', emerge=1.0, active=1.0, eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', **A1), wide=W5,
+  ('7 あったかい', dict(zoom=True, t=23.0, glow=1.8, mood='yorokobi', mech='mech_6_hoshutsu', emerge=1.0, active=1.0, eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(coat=True, expr='futsu', **A1), wide=W5,
                      gtext=[('ジェネっ！！', 0.12)], gsize=0.10, atext='……あったかい', extra=props(coatA=True, leaf=((0.80, 0.92), 80, 1.6)))),
-  ('8 神の服', dict(t=27.0, glow=1.2, mood='tokui', mech='mech_4_kaiho', emerge=1.0, active=0.8, eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', **A1), wide=W5,
+  ('8 神の服', dict(t=27.0, glow=1.2, mood='tokui', mech='mech_4_kaiho', emerge=1.0, active=0.8, eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(coat=True, expr='futsu', **A1), wide=W5,
                   gtext=[('神の服である。', 0.09), ('ありがたく着るのである', 0.15)], gsize=0.065, extra=props(coatA=True, leaf=((0.80, 0.92), 80, 1.6)))),
-  ('9 で、あんたは？', dict(zoom=True, t=31.0, glow=1.0, mood='heijou', mech='mech_4_kaiho', emerge=1.0, active=0.8, eve_kw=dict(expr='akire', tilt=12, **CE), adamo_kw=dict(expr='futsu', **A1), wide=W5,
+  ('9 で、あんたは？', dict(zoom=True, t=31.0, glow=1.0, mood='heijou', mech='mech_4_kaiho', emerge=1.0, active=0.8, eve_kw=dict(expr='akire', tilt=12, **CE), adamo_kw=dict(coat=True, expr='futsu', **A1), wide=W5,
                       etext='……で、あんたは？', extra=props(coatA=True, leaf=((0.80, 0.92), 80, 1.6)))),
-  ('10 はずかしくない', dict(t=34.5, glow=1.0, mood='konwaku', mech='mech_4_kaiho', emerge=1.0, active=0.9, eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **A1), wide=W5,
+  ('10 はずかしくない', dict(t=34.5, glow=1.0, mood='konwaku', mech='mech_4_kaiho', emerge=1.0, active=0.9, eve_kw=dict(expr='akire', **CE), adamo_kw=dict(coat=True, expr='futsu', **A1), wide=W5,
                        gtext=[('か、神は、', 0.09), ('はずかしくないのである', 0.15)], gsize=0.065, extra=props(coatA=True, leaf=((0.80, 0.92), 80, 1.6)))),
-  ('11 みるなって言った', dict(zoom=True, t=37.0, glow=1.0, mood='konwaku', mech='mech_4_kaiho', emerge=1.0, active=0.9, eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **A1), wide=W5,
+  ('11 みるなって言った', dict(zoom=True, t=37.0, glow=1.0, mood='konwaku', mech='mech_4_kaiho', emerge=1.0, active=0.9, eve_kw=dict(expr='akire', **CE), adamo_kw=dict(coat=True, expr='futsu', **A1), wide=W5,
                          etext='さっき、みるなって言った', extra=props(coatA=True, leaf=((0.80, 0.92), 80, 1.6)))),
-  ('12 バッ', dict(t=39.5, glow=1.0, mood='error', mech='mech_1_shuno', emerge=0.08, active=0.8, eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **A1), wide=W5,
+  ('12 バッ', dict(t=39.5, glow=1.0, mood='error', mech='mech_1_shuno', emerge=0.08, active=0.8, eve_kw=dict(expr='akire', **CE), adamo_kw=dict(coat=True, expr='futsu', **A1), wide=W5,
                  extra=props(coatA=True, leaf=((0.80, 0.92), 80, 1.6)))),
 ]
 
