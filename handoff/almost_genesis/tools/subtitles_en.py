@@ -78,7 +78,7 @@ EN = {
      '04': ('アダモ、どこである？', 'Adamo, where are you?'),
      '05': ('はだかだから、かくれてる', "I'm naked, so I'm hiding."),
      '06': ('……あの実を、食べたであるな？', '...You ate that fruit, didn\'t you?'),
-     '07': ('イヴルが', 'Ivuru did it.'),
+     '07': ('イヴルが', 'Evru did it.'),
      '08': ('へびが', 'The snake did it.'),
      '09': ('へび？ そんなの、つくってないのである……やば', "A snake? I never made a snake... uh-oh."),
      '10': ('……あっちのほうが、はずかしい', "...He's the embarrassing one."),
