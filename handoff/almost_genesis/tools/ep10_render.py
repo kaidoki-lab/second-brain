@@ -37,11 +37,28 @@ def put_adamo4(im, arm_out=None, **kw):
         m = (np.abs(a - b).sum(-1) > 24) & (a[..., 3] > 0)
         a[..., 3] = np.where(m, a[..., 3], 0); ARM[0] = Image.fromarray(a.astype(np.uint8))
     return ma
+# ---- 蛇の胴体を木のうしろに：枝から顔だけニュッと出す（2026-12-15 まろさん「胴体をきのうしろに配置して、木の枝からニュッと顔だすようにできないか？」）----
+_TREE = [None]
+def tree_mask():
+    """木の絵（ふたりの絵の座標）の不透明なところ"""
+    if _TREE[0] is None:
+        c = Image.new('RGBA', (FW, FH)); put_tree(c, 1.0); _TREE[0] = np.array(c)[..., 3] > 40
+    return _TREE[0]
+def put_snake_peek(lay, t, **kw):
+    """蛇を別の板に描き、木に重なるところは消す（胴体が木のうしろ）。頭のまわりだけは木の前に残す"""
+    S = Image.new('RGBA', lay.size); r = put_snake(S, t=t, **kw)
+    (mx, my), top = r; cx, cy = mx, (my + top) / 2; R = FW * 0.085 * SNAKE_K / 0.62
+    yy, xx = np.ogrid[:lay.size[1], :lay.size[0]]
+    keep = ~tree_mask() | ((xx - cx) ** 2 + (yy - cy) ** 2 < R * R)   # 木に重なるところは消す（頭のまわりは残す）
+    a = np.array(S); a[..., 3] = np.where(keep, a[..., 3], 0); lay.alpha_composite(Image.fromarray(a))
+    return r
 _props9_ep9 = props9
 def props9(snake_kw=None, t=0.0, leaf=((0.80, 0.92), 80, 1.6)):
-    base = _props9_ep9(snake_kw, t, leaf)
+    peek = bool(snake_kw and snake_kw.get('peek'))
+    base = _props9_ep9(None if peek else snake_kw, t, leaf)
     def f(lay, ma, me):
         base(lay, ma, me)
+        if peek: SN[0] = put_snake_peek(lay, t, **{k: v for k, v in snake_kw.items() if k != 'peek'})
         if ARM[0] is not None: lay.alpha_composite(ARM[0])      # コートの上に腕
     return f
 
@@ -64,7 +81,10 @@ def balloon(im, text, mouth, top, size=0.06):
     d.polygon([(tail[0][0] + lw, tail[0][1] - lw * 0.5), (tail[1][0] - lw, tail[1][1] - lw * 0.5), (tail[2][0], tail[2][1] - lw * 2.2)], fill=(255, 255, 255, 255))
     d.text((bx + pw, by + ph - th * 0.08), text, font=f, fill=(30, 26, 24, 255), stroke_width=max(1, int(FW * size * BOLD)), stroke_fill=(30, 26, 24, 255))
 
-SR = dict(head=(0.60, 0.40))  # 10〜12：蛇はイヴルの上から見下ろす（左のつぼみが蛇の体でかくれないように）
+def branch_pts(hx, hy):
+    """左の枝の下から、首がまっすぐ上へ枝の中にのびる道すじ（ふたりの絵の座標、ピクセル）"""
+    return [(hx * FW, hy * FH), (hx * FW, (hy - 0.03) * FH), (hx * FW + 4, 0.355 * FH), (0.28 * FW, 0.335 * FH), (0.18 * FW, 0.325 * FH), (0.08 * FW, 0.33 * FH)]
+SR = dict(head=(0.36, 0.43), pts=branch_pts(0.36, 0.43), peek=True)  # 10〜12：蛇はイヴルの上から見下ろす（左のつぼみが蛇の体でかくれないように）
 ZE = (3.2, 0.62, 0.69)       # 12：イヴルの顔に大きく寄る（花が咲くのが見えるように）
 W5 = 0.5
 CA = dict(coat=True, **A1)
