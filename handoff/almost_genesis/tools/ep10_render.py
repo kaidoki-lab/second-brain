@@ -46,12 +46,13 @@ def props9(snake_kw=None, t=0.0, leaf=((0.80, 0.92), 80, 1.6)):
     return f
 
 # ---- フキダシ：蛇とアダモ（イヴルより左にいる）のフキダシは、口から左上へ出す（2026-12-15 まろさん「ヘビとアダモの台詞でイブルの顔が隠れてしまっている」） ----
+EVE_LINES = {'なにしてるの', '……じゃあ、わたしは？', '……しってる'}   # イヴルのフキダシは、いつもの右
 BAL_LEFT_X = 0.52            # 口がこれより左（画面の割合）なら、フキダシを左へ
 def balloon(im, text, mouth, top, size=0.06):
     f = ImageFont.truetype(FONT, int(FW * size)); d = ImageDraw.Draw(im)
     tw = d.textlength(text, font=f); th = FW * size
     pw, ph = th * 0.8, th * 0.55; bw, bh = tw + 2 * pw, th + 2 * ph
-    left = mouth[0] < FW * BAL_LEFT_X
+    left = mouth[0] < FW * BAL_LEFT_X and text not in EVE_LINES
     if left: bx = max(FW * 0.04, min(FW - bw - FW * 0.04, mouth[0] - bw + FW * 0.02))
     else: bx = min(FW - bw - FW * 0.04, max(FW * 0.04, mouth[0] + FW * 0.06))
     by = top - bh - FH * 0.035
@@ -63,6 +64,8 @@ def balloon(im, text, mouth, top, size=0.06):
     d.polygon([(tail[0][0] + lw, tail[0][1] - lw * 0.5), (tail[1][0] - lw, tail[1][1] - lw * 0.5), (tail[2][0], tail[2][1] - lw * 2.2)], fill=(255, 255, 255, 255))
     d.text((bx + pw, by + ph - th * 0.08), text, font=f, fill=(30, 26, 24, 255), stroke_width=max(1, int(FW * size * BOLD)), stroke_fill=(30, 26, 24, 255))
 
+SR = dict(head=(0.84, 0.60))  # 10〜12：蛇はイヴルの右へ（左のつぼみが蛇の体でかくれないように）
+ZE = (3.2, 0.62, 0.69)       # 12：イヴルの顔に大きく寄る（花が咲くのが見えるように）
 W5 = 0.5
 CA = dict(coat=True, **A1)
 P_GRASS, P_TREE, P_SNAKE = (-25, -35, 0), (-100, -10, 0), (-150, -15, 0)     # 指さす腕の角度
@@ -86,11 +89,11 @@ BEATS10 = [
                   atext='まぶしい')),
   ('9 明るさを下げる', dict(t=26.0, glow=0.45, mood='konwaku', snake_kw=dict(**S0, expr='oowarai'), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
                       gtext=[('……明るさを、', 0.09), ('下げるのである', 0.15)], gsize=0.07)),
-  ('10 わたしは？', dict(zoom=True, t=29.5, glow=0.6, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('10 わたしは？', dict(zoom=True, t=29.5, glow=0.6, mood='heijou', snake_kw=dict(**SR), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
                     etext='……じゃあ、わたしは？')),
-  ('11 イヴル', dict(zoom=True, t=33.0, glow=0.6, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('11 イヴル', dict(zoom=True, t=33.0, glow=0.6, mood='heijou', snake_kw=dict(**SR), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
                   atext='……イヴル')),
-  ('12 しってる', dict(zoom=True, t=37.0, glow=0.6, mood='heijou', snake_kw=dict(**S0, expr='akire'), eve_kw=dict(expr='uttori', tilt=-12, bloom=1.0, **CE),
+  ('12 しってる', dict(zoom=ZE, t=37.0, glow=0.6, mood='heijou', snake_kw=dict(**SR, expr='akire'), eve_kw=dict(expr='uttori', tilt=-12, bloom=1.0, **CE),
                    adamo_kw=dict(expr='futsu', **CA), etext='……しってる')),
 ]
 
