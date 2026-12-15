@@ -45,6 +45,24 @@ def props9(snake_kw=None, t=0.0, leaf=((0.80, 0.92), 80, 1.6)):
         if ARM[0] is not None: lay.alpha_composite(ARM[0])      # コートの上に腕
     return f
 
+# ---- フキダシ：蛇とアダモ（イヴルより左にいる）のフキダシは、口から左上へ出す（2026-12-15 まろさん「ヘビとアダモの台詞でイブルの顔が隠れてしまっている」） ----
+BAL_LEFT_X = 0.52            # 口がこれより左（画面の割合）なら、フキダシを左へ
+def balloon(im, text, mouth, top, size=0.06):
+    f = ImageFont.truetype(FONT, int(FW * size)); d = ImageDraw.Draw(im)
+    tw = d.textlength(text, font=f); th = FW * size
+    pw, ph = th * 0.8, th * 0.55; bw, bh = tw + 2 * pw, th + 2 * ph
+    left = mouth[0] < FW * BAL_LEFT_X
+    if left: bx = max(FW * 0.04, min(FW - bw - FW * 0.04, mouth[0] - bw + FW * 0.02))
+    else: bx = min(FW - bw - FW * 0.04, max(FW * 0.04, mouth[0] + FW * 0.06))
+    by = top - bh - FH * 0.035
+    lw = max(3, int(FW * 0.006))
+    t0, t1 = (0.58, 0.78) if left else (0.22, 0.42)
+    tail = [(bx + bw * t0, by + bh - lw), (bx + bw * t1, by + bh - lw), (mouth[0] - (FW * 0.01 if left else -FW * 0.03), top + FH * 0.01)]
+    d.polygon(tail, fill=(255, 255, 255, 255), outline=(30, 26, 24, 255), width=lw)
+    d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=bh * 0.45, fill=(255, 255, 255, 255), outline=(30, 26, 24, 255), width=lw)
+    d.polygon([(tail[0][0] + lw, tail[0][1] - lw * 0.5), (tail[1][0] - lw, tail[1][1] - lw * 0.5), (tail[2][0], tail[2][1] - lw * 2.2)], fill=(255, 255, 255, 255))
+    d.text((bx + pw, by + ph - th * 0.08), text, font=f, fill=(30, 26, 24, 255), stroke_width=max(1, int(FW * size * BOLD)), stroke_fill=(30, 26, 24, 255))
+
 W5 = 0.5
 CA = dict(coat=True, **A1)
 P_GRASS, P_TREE, P_SNAKE = (-25, -35, 0), (-100, -10, 0), (-150, -15, 0)     # 指さす腕の角度
