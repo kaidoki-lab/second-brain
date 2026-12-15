@@ -1,0 +1,93 @@
+"""10話目「なまえ」の静止画シートを作る（あとで動画にも使う）。
+使い方: python ep10_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
+9話目の ep09_render.py（引きの画、カメラで寄る、コートを着たふたり、蛇）をそのまま使い、
+イヴルの頭のつぼみが咲く花（parts/prop_flower_eve.png）と、コートの前から出すアダモの片腕を足す。
+"""
+import sys, os, math
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+exec(open(os.path.join(HERE, 'ep09_render.py'), encoding='utf-8').read().split("\nif __name__ == '__main__':")[0])
+
+# ---- イヴルの頭の左のつぼみが咲く（2026-12-15 まろさん「つぼみのところをさかせてほしい」）。以後ずっと咲いたまま ----
+FLOWER = Image.open(os.path.join(PARTS, 'prop_flower_eve.png')).convert('RGBA')
+BLOOM_OFF, BLOOM_W = (-128.0, -278.0), 110      # 口からの位置と花のはば（イヴルの絵の座標）。左のつぼみをかくす
+_eve_nobloom = eve
+def eve(parts, bloom=0.0, **kw):
+    """bloom：0＝つぼみのまま、1＝咲いた。1より大きいとふくらんで見える（ぽんと咲くとき）"""
+    im, an = _eve_nobloom(parts, **kw)
+    if bloom > 0.01:
+        a = math.radians(kw.get('tilt', 0)); dx, dy = BLOOM_OFF; mx, my = an['mouth']
+        x = mx + dx * math.cos(a) + dy * math.sin(a); y = my - dx * math.sin(a) + dy * math.cos(a)
+        w = max(2, int(BLOOM_W * bloom)); f = FLOWER.resize((w, max(2, int(FLOWER.height * w / FLOWER.width))), Image.LANCZOS)
+        f = f.rotate(kw.get('tilt', 0), expand=True, resample=Image.BICUBIC)
+        im.alpha_composite(f, (int(x - f.width / 2), int(y - f.height / 2)))
+    return im, an
+
+# ---- アダモ：コートの前から、残っている片腕（画面の右の腕）だけ出す。コートの上に描く ----
+ARM = [None]
+_put_adamo4_ep8 = put_adamo4
+def put_adamo4(im, arm_out=None, **kw):
+    """arm_out：腕の角度（上腕、前腕、手）。指さしの手。コートを着ていても、腕だけはコートの上に出す"""
+    ma = _put_adamo4_ep8(im, **kw); ARM[0] = None
+    if arm_out and kw.get('coat'):
+        k2 = dict(kw); k2.pop('coat')
+        A = Image.new('RGBA', im.size); B = Image.new('RGBA', im.size)
+        _put_adamo4_nocoat(A, **dict(k2, arms='L', armL=arm_out, handL='hand_point')); _put_adamo4_nocoat(B, **dict(k2, arms=''))
+        a, b = np.array(A).astype(np.int16), np.array(B).astype(np.int16)
+        m = (np.abs(a - b).sum(-1) > 24) & (a[..., 3] > 0)
+        a[..., 3] = np.where(m, a[..., 3], 0); ARM[0] = Image.fromarray(a.astype(np.uint8))
+    return ma
+_props9_ep9 = props9
+def props9(snake_kw=None, t=0.0, leaf=((0.80, 0.92), 80, 1.6)):
+    base = _props9_ep9(snake_kw, t, leaf)
+    def f(lay, ma, me):
+        base(lay, ma, me)
+        if ARM[0] is not None: lay.alpha_composite(ARM[0])      # コートの上に腕
+    return f
+
+W5 = 0.5
+CA = dict(coat=True, **A1)
+P_GRASS, P_TREE, P_SNAKE = (-25, -35, 0), (-100, -10, 0), (-150, -15, 0)     # 指さす腕の角度
+PDX = -0.08                 # 指さすときは、アダモを少し左へ（腕がイヴルに重ならないように）
+BEATS10 = [
+  ('1 うまい', dict(zoom=True, t=1.5, glow=1.0, mood='heijou', snake_kw=None, eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', arm_out=P_GRASS, dx=PDX, **CA),
+                 atext='これは、うまい')),
+  ('2 かたい', dict(zoom=True, t=5.0, glow=1.0, mood='heijou', eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', arm_out=P_TREE, dx=PDX, **CA),
+                 atext='これは、かたい')),
+  ('3 ぼくは？', dict(zoom=ZS, t=8.0, glow=1.0, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
+                  stext='ぼくは？')),
+  ('4 ひも', dict(zoom=ZS, t=10.5, glow=1.0, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', arm_out=P_SNAKE, dx=PDX, **CA),
+               atext='ひも')),
+  ('5 ……ひも', dict(zoom=ZS, t=13.0, glow=1.0, mood='heijou', snake_kw=dict(head=(0.45, 0.60), expr='konwaku'), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
+                  stext='……ひも')),
+  ('6 なにしてるの', dict(zoom=True, t=16.0, glow=1.0, mood='heijou', snake_kw=dict(head=(0.45, 0.60), expr='konwaku'), eve_kw=dict(expr='akire', **CE),
+                     adamo_kw=dict(expr='futsu', **CA), etext='なにしてるの', atext='なまえ、つけてる', ebx=0.50)),
+  ('7 神は？', dict(t=19.5, glow=1.7, mood='tokui', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', **CA),
+                gtext=[('神は？', 0.09), ('神はなんであるか？', 0.15)])),
+  ('8 まぶしい', dict(zoom=True, t=23.0, glow=1.7, mood='tokui', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='konwaku', **CA),
+                  atext='まぶしい')),
+  ('9 明るさを下げる', dict(t=26.0, glow=0.45, mood='konwaku', snake_kw=dict(**S0, expr='oowarai'), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
+                      gtext=[('……明るさを、', 0.09), ('下げるのである', 0.15)], gsize=0.07)),
+  ('10 わたしは？', dict(zoom=True, t=29.5, glow=0.6, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
+                    etext='……じゃあ、わたしは？')),
+  ('11 イヴル', dict(zoom=True, t=33.0, glow=0.6, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
+                  atext='……イヴル')),
+  ('12 しってる', dict(zoom=True, t=37.0, glow=0.6, mood='heijou', snake_kw=dict(**S0, expr='akire'), eve_kw=dict(expr='uttori', tilt=-12, bloom=1.0, **CE),
+                   adamo_kw=dict(expr='futsu', **CA), etext='……しってる')),
+]
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    only = [a for a in sys.argv if a.startswith('--only=')]
+    sel = [int(x) for x in only[0][7:].split(',')] if only else None
+    shots = []
+    for k, (name, kw) in enumerate(BEATS10):
+        if sel and k + 1 not in sel: continue
+        im = compose9(**kw).convert('RGB'); im.save(os.path.join(OUT, f'beat_{k+1:02d}.png')); shots.append((name, im)); print(name, flush=True)
+    cols = 6; tw, th = FW // 4, FH // 4; rows = (len(shots) + cols - 1) // cols
+    sheet = Image.new('RGB', (cols * tw + (cols + 1) * 10, rows * (th + 40) + 10), (40, 40, 46))
+    f = ImageFont.truetype(FONT, 22); d = ImageDraw.Draw(sheet)
+    for k, (name, im) in enumerate(shots):
+        x = 10 + (k % cols) * (tw + 10); y = 10 + (k // cols) * (th + 40)
+        d.text((x, y), name, fill=(235, 235, 235), font=f); sheet.paste(im.resize((tw, th)), (x, y + 32))
+    sheet.save(os.path.join(OUT, 'ep10_sheet.png')); print('ok')
