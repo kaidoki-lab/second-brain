@@ -97,6 +97,18 @@ EN = {
      '12': ('……で、あんたは？', '...And what about you?'),
      '13': ('か、神は、はずかしくないのである', "G-God is not embarrassed."),
      '14': ('さっき、みるなって言った', 'You just told us not to look.'),},
+ 9: {'01': ('へび。出てくるのである', 'Snake. Come out here.'),
+     '02': ('やあ。よんだかい？', 'Hey. You called?'),
+     '03': ('おまえ、だれがつくったのである？', 'Who made you, anyway?'),
+     '04': ('さあね', 'Who knows.'),
+     '05': ('ばつである。おまえは一生、はらばいで歩くのである', 'Your punishment: you shall crawl on your belly all your life.'),
+     '06': ('もともと、足ないけど', "I never had legs."),
+     '07': ('……では、ちりを食べるのである', '...Then you shall eat dust.'),
+     '08': ('ちり、うまい？', 'Is dust tasty?'),
+     '09': ('アダモ！ おまえは汗を流して、土をたがやすのである', 'Adamo! You shall till the soil by the sweat of your brow.'),
+     '10': ('あせ、でない', "I don't sweat."),
+     '11': ('……ばつは、あとで考えるのである', "...I'll think of punishments later."),
+     '12': ('ね。なんにも知らないのさ', "See? He doesn't know a thing."),},
 }
 
 def vo_of(ep):
@@ -111,7 +123,7 @@ def ts(x):
 if __name__ == '__main__':
     out = os.path.join(ROOT, 'episodes', 'subtitles_en'); os.makedirs(out, exist_ok=True)
     md = ['# 英語字幕の一覧（ほとんどじぇねしす）', '', '`tools/subtitles_en.py` で作る。字幕ファイルは `episodes/subtitles_en/ep0X_en.srt`。時刻は動画の秒', '']
-    for ep in range(1, 9):
+    for ep in range(1, 10):
         vo = vo_of(ep); vdir = os.path.join(ROOT, 'episodes', VOICE.get(ep, f'ep{ep:02d}_voice'))
         rows = [(t / SPEED, k) for k, t in vo.items() if k in EN[ep] and os.path.exists(os.path.join(vdir, k + '.wav'))]
         rows.sort(); srt = []; md += [f'## {ep}話', '', '| 秒 | 日本語 | English |', '|---|---|---|']
