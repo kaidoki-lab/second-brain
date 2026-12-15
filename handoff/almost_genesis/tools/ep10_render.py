@@ -64,7 +64,7 @@ def balloon(im, text, mouth, top, size=0.06):
     d.polygon([(tail[0][0] + lw, tail[0][1] - lw * 0.5), (tail[1][0] - lw, tail[1][1] - lw * 0.5), (tail[2][0], tail[2][1] - lw * 2.2)], fill=(255, 255, 255, 255))
     d.text((bx + pw, by + ph - th * 0.08), text, font=f, fill=(30, 26, 24, 255), stroke_width=max(1, int(FW * size * BOLD)), stroke_fill=(30, 26, 24, 255))
 
-SR = dict(head=(0.84, 0.60))  # 10〜12：蛇はイヴルの右へ（左のつぼみが蛇の体でかくれないように）
+SR = dict(head=(0.60, 0.40))  # 10〜12：蛇はイヴルの上から見下ろす（左のつぼみが蛇の体でかくれないように）
 ZE = (3.2, 0.62, 0.69)       # 12：イヴルの顔に大きく寄る（花が咲くのが見えるように）
 W5 = 0.5
 CA = dict(coat=True, **A1)
