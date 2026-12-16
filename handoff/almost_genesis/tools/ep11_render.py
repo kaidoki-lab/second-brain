@@ -81,7 +81,7 @@ GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') f
 # まろさん「目玉は土台をカット正面を向いているやつを使用」「トゲトゲは振り子のように時折頭上を素通りする」「ほかのは基本横向き」
 # まろさん「土台がみえてる」「ハサミと歯を斜めに角度つけて」→ 土台を切った絵（parts/guard_*_head.png）を使い、切り口は画面の外へ。ハサミと口はふたりへ向けて斜めに
 #             名前    ずれ   足もと  高さ  うしろ  かたむき（度、ふたりのほうへ下向き）。高さと足もとは、土台を切る前の絵の大きさで
-GUARD_AT = [('gear',  -0.36, 1.44, 0.50, False, 0), ('tube',   0.39, 1.44, 0.50, False, 0),   # 門の左右の下（下半分は画面の外）
+GUARD_AT = [('gear',  -0.42, 1.50, 0.66, False, 0), ('tube',   0.44, 1.50, 0.66, False, 0),   # 門の左右の下（下半分は画面の外）
             ('claw',  -0.40, 0.80, 0.64, False, 28), ('mouth',  0.40, 0.84, 0.66, False, 24)] # その上から、ふたりへ斜めに
 GUARDS_H = {n: Image.open(os.path.join(PARTS, f'guard_{n}_head.png')).convert('RGBA') for n in ('claw', 'mouth', 'gear', 'tube')}
 EYE = Image.open(os.path.join(PARTS, 'guard_eye_head.png')).convert('RGBA')
@@ -114,10 +114,13 @@ GUARD_TURN = {}              # 名前 → -1〜1（1＝右向き、-1＝左向�
 GUARDS_F = {n: Image.open(os.path.join(PARTS, f'guard_{n}_front.png')).convert('RGBA') for n in GUARDS}
 GUARD_FRONT = {}             # 名前 → 0〜1。1＝正面（こっち）を向く。横向きから、くるっと正面へ（2026-12-16 まろさん「横向き→正面に切りかえ」）
 GUARD_FRONT_ALL = [0.0]      # 全部まとめて正面を向く度合い（GUARD_FRONT にない機械）
-def put_guards(im, back=False):
+GUARD_POST = ('gear', 'tube')  # 足もとの2体は、寄ったあとの画面に描く（キャンバスの下で切れて、地面にうまって見えたので。まろさん「じめんにうまっているからなおして」）
+def put_guards(im, back=False, post=None):
+    """post=None：門といっしょに（GUARD_POST 以外）。post=(S, map)：寄ったあとの画面に GUARD_POST だけ。S は倍率、map は門の座標→画面の座標"""
     gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
+    S, mp = post if post else (1.0, lambda x, y: (x, y))
     for n, dx, fy, h, bk, tilt in GUARD_AT:
-        if bk != back: continue
+        if bk != back or ((n in GUARD_POST) != bool(post)): continue
         x = gx + dx * gh; y = gtop + fy * gh
         u = GUARD_FRONT.get(n, GUARD_FRONT_ALL[0])
         look = GUARD_LOOK[0] * FW if GUARD_LOOK[0] is not None else gx
@@ -125,12 +128,13 @@ def put_guards(im, back=False):
         full = GUARDS[n]                                                    # 大きさは土台を切る前の絵で決める
         if u > 0.5 and n != 'claw': g, k = GUARDS_F[n], (u - 0.5) * 2; f = 1.0; full = g
         else: g, k = GUARDS_H.get(n, GUARDS[n]), (1 - u * 2 if n != 'claw' else 1.0)
-        s_ = gh * h / full.height; hh = max(2, int(g.height * s_)); ww = int(g.width * s_)
+        s_ = gh * h / full.height * S; hh = max(2, int(g.height * s_)); ww = int(g.width * s_)
         w2 = max(2, int(ww * abs(f) * max(0.05, k))); gi = g.resize((w2, hh), Image.LANCZOS)
         if f < 0: gi = gi.transpose(Image.FLIP_LEFT_RIGHT)
         if tilt: gi = gi.rotate(-tilt if f > 0 else tilt, expand=True, resample=Image.BICUBIC)
         top = y - gh * h                                                   # 絵の上のはし（土台を切る前と同じ）
-        im.alpha_composite(gi, (int(x - gi.width / 2), int(top + hh / 2 - gi.height / 2)))
+        sx, sy = mp(x, top)
+        im.alpha_composite(gi, (int(sx - gi.width / 2), int(sy + hh / 2 - gi.height / 2)))
 
 # ---- 楽園の外で描く：compose7 の中の、背景・草・芽・木を、荒れ地と門に入れかえる ----
 _C9 = compose9
@@ -144,7 +148,17 @@ def compose11(outside=False, **kw):
     world_bg_para = world_bg_waste; far_trees = lambda im: None; grass = waste_ground
     sprouts = lambda *a, **k: None; put_tree = put_gate
     props9 = lambda s=None, t=0.0, leaf=None: p9(s, t, None)        # 楽園の外には、落ち葉はない
-    try: return _C9(**kw)
+    try:
+        im = _C9(**kw).convert('RGBA')
+        wide = kw.get('wide', 0.5); cx, cy = WIDE_C[0] * FW, WIDE_C[1] * FH
+        zm = kw.get('zoom'); zm = ZOOM if zm is True else zm
+        if zm:
+            z = zm[0]; w, h = FW / z, FH / z
+            x0 = min(max(zm[1] * FW - w / 2, 0), FW - w); y0 = min(max(zm[2] * FH - h / 2, 0), FH - h)
+        else: z, x0, y0 = 1.0, 0.0, 0.0
+        mp = lambda x, y: (((cx + (x - cx) * wide) - x0) * z, ((cy + (y - cy) * wide) - y0) * z)
+        put_guards(im, post=(wide * z, mp))
+        return im
     finally: world_bg_para, far_trees, grass, sprouts, put_tree, props9 = saved; TREE_WIDE_DX = saved_dx
 
 paradise_view()                  # 楽園の景色は、荒れ地に入れかえる前につくっておく
