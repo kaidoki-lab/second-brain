@@ -103,8 +103,8 @@ EYE_LENS = (150 / 302, 200 / 298, 54 / 302)   # レンズの中心と半径（�
 EYE_LOOK = [(-0.55, 0.55)]                    # 赤い丸の向き（-1〜1）。(-,+)＝左下のアダモ、(+,+)＝右下のイヴル
 EYE_RED = [1.0]                                # 光の強さ（0で消える）
 def eye_dot(im, cx, cy, R):
-    pr = R * 0.30; lx, ly = EYE_LOOK[0]
-    px, py = cx + lx * R * 0.50, cy + ly * R * 0.50
+    pr = R * 0.46; lx, ly = EYE_LOOK[0]               # 大きめ（まろさん「赤いまるもっとおおきくして」）
+    px, py = cx + lx * R * 0.42, cy + ly * R * 0.42
     x0, y0, S = int(cx - R * 1.6), int(cy - R * 1.6), int(R * 3.2)
     lay = Image.new('RGBA', (S, S)); d = ImageDraw.Draw(lay); qx, qy = px - x0, py - y0; k = EYE_RED[0]
     d.ellipse((cx - x0 - R, cy - y0 - R, cx - x0 + R, cy - y0 + R), fill=(20, 30, 20, int(120 * k)))        # レンズを少し暗く
