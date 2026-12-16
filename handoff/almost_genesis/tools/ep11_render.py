@@ -83,15 +83,21 @@ GUARD_AT = [('gear',  -0.20, 0.42, 0.62, True), ('tube',   0.22, 0.40, 0.64, Tru
             ('claw',  -0.60, 1.02, 0.70, False), ('mouth',  0.55, 1.02, 0.72, False)]  # 門の左右に立つ（門と同じくらい）
 GUARD_LOOK = [None]          # 向く先の x。None なら門の真ん中
 GUARD_TURN = {}              # 名前 → -1〜1（1＝右向き、-1＝左向き）。動画で、くるっと向きを変えるとき
+GUARDS_F = {n: Image.open(os.path.join(PARTS, f'guard_{n}_front.png')).convert('RGBA') for n in GUARDS}
+GUARD_FRONT = {}             # 名前 → 0〜1。1＝正面（こっち）を向く。横向きから、くるっと正面へ（2026-12-16 まろさん「横向き→正面に切りかえ」）
+GUARD_FRONT_ALL = [0.0]      # 全部まとめて正面を向く度合い（GUARD_FRONT にない機械）
 def put_guards(im, back=False):
     gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
     for n, dx, fy, h, bk in GUARD_AT:
         if bk != back: continue
-        x = gx + dx * gh; y = gtop + fy * gh; g = GUARDS[n]
-        hh = int(gh * h); ww = int(g.width * hh / g.height)
+        x = gx + dx * gh; y = gtop + fy * gh
+        u = GUARD_FRONT.get(n, GUARD_FRONT_ALL[0])
         look = GUARD_LOOK[0] * FW if GUARD_LOOK[0] is not None else gx
         f = GUARD_TURN.get(n, 1.0 if look >= x else -1.0)
-        w2 = max(2, int(ww * abs(f))); gi = g.resize((w2, hh), Image.LANCZOS)
+        if u > 0.5: g, k = GUARDS_F[n], (u - 0.5) * 2; f = 1.0 if n != 'claw' else f   # 正面の絵（ハサミは横向きの絵しかない）
+        else: g, k = GUARDS[n], 1 - u * 2
+        hh = int(gh * h); ww = int(g.width * hh / g.height)
+        w2 = max(2, int(ww * abs(f) * max(0.05, k))); gi = g.resize((w2, hh), Image.LANCZOS)
         if f < 0: gi = gi.transpose(Image.FLIP_LEFT_RIGHT)
         im.alpha_composite(gi, (int(x - w2 / 2), int(y - hh)))
 
@@ -120,5 +126,8 @@ if __name__ == '__main__':
     if '--check' in sys.argv:        # 門と荒れ地の確認用：引き、寄り
         a = compose11(outside=True, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
         b = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
-        c = Image.new('RGB', (FW * 2 + 20, FH), (40, 40, 46)); c.paste(a, (0, 0)); c.paste(b, (FW + 20, 0))
+        GUARD_FRONT_ALL[0] = 1.0
+        d = compose11(outside=True, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA)).convert('RGB')
+        GUARD_FRONT_ALL[0] = 0.0
+        c = Image.new('RGB', (FW * 3 + 40, FH), (40, 40, 46)); c.paste(a, (0, 0)); c.paste(d, (FW + 20, 0)); c.paste(b, (FW * 2 + 40, 0))
         c.save(os.path.join(OUT, 'gate_check.png')); print('ok')
