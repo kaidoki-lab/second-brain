@@ -123,6 +123,16 @@ EN = {
      '12': ('……やわらかい', '..."Soft."'),
      '13': ('……イヴル！', '...It\'s Evru!'),
      '14': ('ぼくは、ひもなのにね', 'And I\'m just "String."'),},
+ 11: {'01': ('ばつを、考えたのである', 'I have thought of your punishment.'),
+     '02': ('……やっと？', '...Finally?'),
+     '03': ('あっちの木の実まで食べられたら、神はこまるのである', 'If you eat the fruit of that tree too, God will be in trouble.'),
+     '04': ('あれも、うまい？', 'Is that one "Tasty" too?'),
+     '05': ('おまえたちは、楽園アクセス禁止である！ ジェネっ！！', 'You are banned from accessing Paradise! GENE!!'),
+     '06': ('……あ', '...Oh.'),
+     '07': ('ちょっと', 'Hey!'),
+     '08': ('ちり、しかない', 'Nothing but dust.'),
+     '09': ('……食べないで', "...Don't eat it."),
+     '10': ('ぼくは、出入り自由なんだけどね', 'I can come and go as I please, though.'),},
 }
 
 def vo_of(ep):
@@ -137,7 +147,7 @@ def ts(x):
 if __name__ == '__main__':
     out = os.path.join(ROOT, 'episodes', 'subtitles_en'); os.makedirs(out, exist_ok=True)
     md = ['# 英語字幕の一覧（ほとんどじぇねしす）', '', '`tools/subtitles_en.py` で作る。字幕ファイルは `episodes/subtitles_en/ep0X_en.srt`。時刻は動画の秒', '']
-    for ep in range(1, 11):
+    for ep in range(1, 12):
         vo = vo_of(ep); vdir = os.path.join(ROOT, 'episodes', VOICE.get(ep, f'ep{ep:02d}_voice'))
         rows = [(t / SPEED, k) for k, t in vo.items() if k in EN[ep] and os.path.exists(os.path.join(vdir, k + '.wav'))]
         rows.sort(); srt = []; md += [f'## {ep}話', '', '| 秒 | 日本語 | English |', '|---|---|---|']
