@@ -179,20 +179,79 @@ def put_guards(im, back=False, post=None):
         sx, sy = mp(x, top)
         im.alpha_composite(gi, (int(sx - gi.width / 2), int(sy + hh / 2 - gi.height / 2)))
 
+def gate_bars_over(lay, box):
+    """門の鉄の棒を、box（画面の割合 x0, y0, x1, y1）の中だけ、もう一度上に描く。蛇が棒のすきまを通っているように見せる"""
+    gh = int(FH * GATE_H); gw = int(GATE.width * gh / GATE.height); gx = int(FW * TREE_X - gw / 2); gy = int(FH * TREE_FEET - gh)
+    g = GATE.resize((gw, gh), Image.LANCZOS)
+    x0, y0, x1, y1 = int(box[0] * FW), int(box[1] * FH), int(box[2] * FW), int(box[3] * FH)
+    lay.alpha_composite(g.crop((x0 - gx, y0 - gy, x1 - gx, y1 - gy)), (x0, y0))
+
+# ---- 命の木：楽園の遠くの木の1本が金色に光る（3）----
+LIFE = [0.0]          # 光の強さ 0〜1
+FAR.append((0.17, 0.12, False, 0.40, 't')); LIFE_TREE = len(FAR) - 1   # 命の木：左の奥に1本たす（大きな木にかくれない所）
+_far0 = far_trees
+def far_trees(im):
+    _far0(im)
+    if LIFE[0] <= 0: return
+    x, h, flip, k, kind = FAR[LIFE_TREE]; img = _FAR_CACHE[LIFE_TREE]
+    ox, oy = int(FW * x - img.width / 2), int(FH * (HORIZON + 0.012) - img.height)
+    a = np.array(img).astype(np.float32); u = LIFE[0]
+    gold = np.array([255, 205, 90], np.float32)
+    a[..., :3] = a[..., :3] * (1 - 0.7 * u) + gold * 0.7 * u
+    t_img = Image.fromarray(a.astype(np.uint8))
+    pad = int(img.height * 0.5); halo = Image.new('RGBA', (img.width + 2 * pad, img.height + 2 * pad))
+    hl = Image.new('RGBA', halo.size, (255, 215, 110, 0)); m = Image.new('L', halo.size); m.paste(img.getchannel('A'), (pad, pad))
+    m = m.filter(ImageFilter.GaussianBlur(pad * 0.35)).point(lambda v: int(min(255, v * 2.4 * u)))
+    hl.putalpha(m); im.alpha_composite(hl, (ox - pad, oy - pad)); im.alpha_composite(t_img, (ox, oy))
+
+# ---- 地面ごとすべる（6）：ふたりの足もとの地面がめくれて、ふたりを乗せたまま右へ ----
+def slide_ground(u):
+    """u：すべった量（画面の割合）。ふたりの足もとに草つきの地面の板、うしろに速さの線"""
+    def f(lay, ma, me):
+        d = ImageDraw.Draw(lay); y = FH * 0.915; x0 = FW * (0.24 + u); x1 = FW * (0.82 + u)
+        d.polygon([(x0 - FW * 0.05, y - FH * 0.03), (x1 + FW * 0.03, y - FH * 0.015), (x1, y + FH * 0.06), (x0 + FW * 0.02, y + FH * 0.07)], fill=(112, 80, 52, 255), outline=(70, 48, 30, 255), width=6)
+        d.polygon([(x0 - FW * 0.05, y - FH * 0.03), (x1 + FW * 0.03, y - FH * 0.015), (x1 + FW * 0.03, y), (x0 - FW * 0.05, y - FH * 0.012)], fill=(96, 160, 70, 255))
+        for i in range(6):
+            yy = y - FH * (0.03 + 0.06 * i); L = FW * (0.18 + 0.10 * (i % 3))
+            d.line([(x0 - FW * 0.06 - L, yy), (x0 - FW * 0.06, yy)], fill=(255, 255, 255, 200), width=max(3, int(FW * 0.012)))
+    return f
+
 # ---- 楽園の外で描く：compose7 の中の、背景・草・芽・木を、荒れ地と門に入れかえる ----
 _C9 = compose9
-def compose11(outside=False, **kw):
+def compose11(outside=False, slide=None, **kw):
     global world_bg_para, far_trees, grass, sprouts, put_tree, props9
-    if not outside: return _C9(**kw)
+    if not outside:
+        if slide is None: return _C9(**kw)
+        p9 = props9
+        def _ps(s=None, t=0.0, leaf=((0.80, 0.92), 80, 1.6)):
+            f = p9(s, t, leaf); g = slide_ground(slide)
+            return lambda lay, ma, me: (g(lay, ma, me), f(lay, ma, me))
+        props9 = _ps
+        try: return _C9(**kw)
+        finally: props9 = p9
     saved = world_bg_para, far_trees, grass, sprouts, put_tree, props9
     p9 = props9
     global TREE_WIDE_DX
     saved_dx = TREE_WIDE_DX; TREE_WIDE_DX = 0.0                                # 引きの画で、門を画面の真ん中に（番の機械が切れないように）
     world_bg_para = world_bg_waste; far_trees = lambda im: None; grass = waste_ground
     sprouts = lambda *a, **k: None; put_tree = put_gate
-    props9 = lambda s=None, t=0.0, leaf=None: p9(s, t, None)        # 楽園の外には、落ち葉はない
+    def _p(s=None, t=0.0, leaf=None):                                # 楽園の外には、落ち葉はない
+        s = dict(s) if s else None; cov = s.pop('bars', None) if s else None
+        f = p9(s, t, None)
+        def g(lay, ma, me):
+            f(lay, ma, me)
+            if cov: gate_bars_over(lay, cov)
+        return g
+    props9 = _p
     try:
+        TX = ('atext', 'etext', 'stext', 'gtext')
         im = _C9(**kw).convert('RGBA')
+        if any(kw.get(k) for k in TX):          # フキダシは足もとの機械より前に：文字なしでもう一度描き、ちがう所（フキダシ）だけを最後にのせる
+            im0 = _C9(**{k: v for k, v in kw.items() if k not in TX}).convert('RGBA')
+            dm = (np.abs(np.array(im).astype(np.int16) - np.array(im0).astype(np.int16)).max(-1) > 2)
+            dm = Image.fromarray((dm * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))
+            txt, im = im, im0
+        else: txt = None
         wide = kw.get('wide', 0.5); cx, cy = WIDE_C[0] * FW, WIDE_C[1] * FH
         zm = kw.get('zoom'); zm = ZOOM if zm is True else zm
         if zm:
@@ -201,6 +260,7 @@ def compose11(outside=False, **kw):
         else: z, x0, y0 = 1.0, 0.0, 0.0
         mp = lambda x, y: (((cx + (x - cx) * wide) - x0) * z, ((cy + (y - cy) * wide) - y0) * z)
         put_guards(im, post=(wide * z, mp))
+        if txt is not None: im.paste(txt, (0, 0), dm)
         return im
     finally: world_bg_para, far_trees, grass, sprouts, put_tree, props9 = saved; TREE_WIDE_DX = saved_dx
 
@@ -208,6 +268,35 @@ paradise_view()                  # 楽園の景色は、荒れ地に入れかえ
 CA = dict(coat=True, **A1)
 CEF = dict(bloom=1.0, **CE)      # イヴルの頭の花は、10話目から咲いたまま
 ZOOM_OUT = (1.7, 0.53, 0.80)     # 楽園の外は引きの画を使わない（まろさん「ひきの絵はつかわない」「これぐらいアップが基本」）。番の機械は画面のはしで切れる
+
+# ---- 11話目の静止画（台本の流れ 1〜11）----
+SNAKE_GATE = dict(head=(0.568, 0.835), pts=P((0.568, 0.835), (0.568, 0.865), (0.575, 0.89), (0.59, 0.90), (0.62, 0.90)), bars=(0.582, 0.85, 0.612, 0.91))   # ふたりの間の足もと、門の棒のすきまから
+SL = 0.22       # 6：すべった量
+G_RESET = dict(GUARD_SHUT={}, EYE_LOOK=(-0.55, 0.55), SPIKE_SWING=None, LIFE=0.0, GUARD_LOOK=None)
+def setg(**g):
+    for k, v in {**G_RESET, **g}.items():
+        o = globals()[k]
+        if isinstance(o, dict): o.clear(); o.update(v)
+        else: o[0] = v
+OUTK = dict(outside=True, zoom=ZOOM_OUT, glow=0.0, mood='heijou')
+BEATS11 = [
+  ('1 ばつを考えた', {}, dict(t=1.5, glow=1.0, mood='shiko', eve_kw=dict(expr='futsu', **CEF), adamo_kw=dict(expr='futsu', **CA),
+                 gtext=[('ばつを、', 0.09), ('考えたのである', 0.15)])),
+  ('2 やっと？', {}, dict(zoom=True, t=4.5, glow=1.0, mood='shiko', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA), etext='……やっと？')),
+  ('3 命の木', dict(LIFE=1.0), dict(t=8.0, glow=1.4, mood='tokui', eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='futsu', **CA),
+                 gtext=[('あっちの木の実まで食べられたら、', 0.08), ('神はこまるのである', 0.14)], gsize=0.055)),
+  ('4 あれも、うまい？', dict(LIFE=1.0), dict(zoom=True, t=11.5, glow=1.4, mood='tokui', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='hoshigaru', **CA), atext='あれも、うまい？')),
+  ('5 アクセス禁止', {}, dict(t=15.0, glow=1.6, mood='ikari', mech='mech_6_hoshutsu', emerge=1.0, active=1.0, eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA),
+                 gtext=[('おまえたちは、楽園アクセス禁止である！', 0.08), ('ジェネっ！！', 0.15)], gsize=0.05)),
+  ('6 すべる', {}, dict(t=19.0, glow=1.2, mood='ikari', mech='mech_6_hoshutsu', emerge=1.0, active=0.6, slide=SL,
+                 eve_kw=dict(expr='odoroki', dx=SL, **CEF), adamo_kw=dict(expr='odoroki', dx=SL, **CA), atext='……あ', etext='ちょっと')),
+  ('7 楽園の外', dict(GUARD_SHUT=dict(claw=True, mouth=True), EYE_LOOK=(0.0, 0.7)), dict(t=23.0, eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA), **OUTK)),
+  ('8 ちり', dict(EYE_LOOK=(-0.55, 0.6)), dict(t=27.0, eve_kw=dict(expr='futsu', **CEF), adamo_kw=dict(expr='futsu', **CA), atext='ちり', **OUTK)),
+  ('9 食べないで', dict(EYE_LOOK=(0.5, 0.6), SPIKE_SWING=4, GUARD_SHUT=dict(mouth=True)), dict(t=30.5, eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='odoroki', **CA), etext='……食べないで', **OUTK)),
+  ('10 出入り自由', dict(EYE_LOOK=(0.7, 0.6)), dict(t=34.5, snake_kw=dict(**SNAKE_GATE, expr='warudakumi'), eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA),
+                 stext='ぼくは、出入り自由なんだけどね', **OUTK)),
+  ('11 じとっ', dict(EYE_LOOK=(0.7, 0.6), GUARD_SHUT=dict(claw=True)), dict(t=39.0, snake_kw=dict(**SNAKE_GATE, expr='futsu'), eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='konwaku', **CA), **OUTK)),
+]
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
@@ -219,4 +308,19 @@ if __name__ == '__main__':
         d = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA)).convert('RGB')
         SPIKE_SWING[0] = None; GUARD_SHUT.clear(); EYE_LOOK[0] = (-0.55, 0.55)
         c = Image.new('RGB', (FW * 3 + 40, FH), (40, 40, 46)); c.paste(a, (0, 0)); c.paste(d, (FW + 20, 0)); c.paste(b, (FW * 2 + 40, 0))
-        c.save(os.path.join(OUT, 'gate_check.png')); print('ok')
+        c.save(os.path.join(OUT, 'gate_check.png')); print('ok'); sys.exit()
+    only = [a for a in sys.argv if a.startswith('--only=')]
+    sel = [int(x) for x in only[0][7:].split(',')] if only else None
+    shots = []
+    for k, (name, g, kw) in enumerate(BEATS11):
+        if sel and k + 1 not in sel: continue
+        setg(**g)
+        im = compose11(**kw).convert('RGB'); im.save(os.path.join(OUT, f'beat_{k+1:02d}.png')); shots.append((name, im)); print(name, flush=True)
+    setg()
+    cols = 6; tw, th = FW // 4, FH // 4; rows = (len(shots) + cols - 1) // cols
+    sheet = Image.new('RGB', (cols * tw + (cols + 1) * 10, rows * (th + 40) + 10), (40, 40, 46))
+    f = ImageFont.truetype(FONT, 22); d = ImageDraw.Draw(sheet)
+    for k, (name, im) in enumerate(shots):
+        x = 10 + (k % cols) * (tw + 10); y = 10 + (k // cols) * (th + 40)
+        d.text((x, y), name, fill=(235, 235, 235), font=f); sheet.paste(im.resize((tw, th)), (x, y + 32))
+    sheet.save(os.path.join(OUT, 'ep11_sheet.png')); print('ok')
