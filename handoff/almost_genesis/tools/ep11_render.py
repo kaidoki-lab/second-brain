@@ -4,6 +4,7 @@
 楽園の外（荒れ地、プログラムでつくる）と、さびた楽園の門（parts/prop_gate.png）を足す。
 """
 import sys, os, math
+from PIL import ImageChops
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 exec(open(os.path.join(HERE, 'ep10_render.py'), encoding='utf-8').read().split("\nif __name__ == '__main__':")[0])
@@ -93,7 +94,43 @@ SPIKE_CUT = 1/3   # 真上を通るとき、玉の上 1/3 は画面の外（ま�
 def put_eye(im):
     gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
     dx, fy, h = EYE_AT; hh = int(gh * h); ww = int(EYE.width * hh / EYE.height)
-    im.alpha_composite(EYE.resize((ww, hh), Image.LANCZOS), (int(gx + dx * gh - ww / 2), int(gtop + fy * gh - hh)))
+    x0, y0 = int(gx + dx * gh - ww / 2), int(gtop + fy * gh - hh)
+    im.alpha_composite(EYE.resize((ww, hh), Image.LANCZOS), (x0, y0))
+    if EYE_RED[0] > 0: eye_dot(im, x0 + EYE_LENS[0] * ww, y0 + EYE_LENS[1] * hh, EYE_LENS[2] * ww)
+
+# ---- 目玉のレンズの中の、光る赤い丸（2026-12-16 まろさん「カメラのなかに発光する赤い丸」「ギョロキョロと二人をみてる感じでうごくようにして」）----
+EYE_LENS = (150 / 302, 200 / 298, 54 / 302)   # レンズの中心と半径（目玉の絵の幅の割合）
+EYE_LOOK = [(-0.55, 0.55)]                    # 赤い丸の向き（-1〜1）。(-,+)＝左下のアダモ、(+,+)＝右下のイヴル
+EYE_RED = [1.0]                                # 光の強さ（0で消える）
+def eye_dot(im, cx, cy, R):
+    pr = R * 0.30; lx, ly = EYE_LOOK[0]
+    px, py = cx + lx * R * 0.50, cy + ly * R * 0.50
+    x0, y0, S = int(cx - R * 1.6), int(cy - R * 1.6), int(R * 3.2)
+    lay = Image.new('RGBA', (S, S)); d = ImageDraw.Draw(lay); qx, qy = px - x0, py - y0; k = EYE_RED[0]
+    d.ellipse((cx - x0 - R, cy - y0 - R, cx - x0 + R, cy - y0 + R), fill=(20, 30, 20, int(120 * k)))        # レンズを少し暗く
+    glow = Image.new('RGBA', (S, S)); g = ImageDraw.Draw(glow)
+    g.ellipse((qx - pr * 2.4, qy - pr * 2.4, qx + pr * 2.4, qy + pr * 2.4), fill=(255, 30, 20, int(170 * k)))
+    lay.alpha_composite(glow.filter(ImageFilter.GaussianBlur(pr * 0.9)))
+    d = ImageDraw.Draw(lay)
+    d.ellipse((qx - pr, qy - pr, qx + pr, qy + pr), fill=(235, 25, 20, int(255 * k)))
+    d.ellipse((qx - pr * 0.45, qy - pr * 0.45, qx + pr * 0.45, qy + pr * 0.45), fill=(255, 190, 160, int(255 * k)))
+    m = Image.new('L', (S, S)); ImageDraw.Draw(m).ellipse((cx - x0 - R, cy - y0 - R, cx - x0 + R, cy - y0 + R), fill=255)
+    lay.putalpha(ImageChops.multiply(lay.getchannel('A'), m.filter(ImageFilter.GaussianBlur(1))))
+    im.alpha_composite(lay, (x0, y0))
+EYE_TARGETS = [(-0.55, 0.55), (0.5, 0.6), (-0.5, 0.45), (0.0, 0.7), (0.55, 0.5), (-0.6, 0.6), (0.45, 0.65)]
+def eye_dart(t, start=0.0):
+    """ギョロッ、キョロッ：ふたりを交互に見る。止まって（0.4〜0.9秒）、すばやく動く（0.08秒、少し行きすぎて戻る）"""
+    import random
+    tt, i, prev = start, 0, EYE_TARGETS[-1]
+    while True:
+        rnd = random.Random(i * 7 + 3); hold = 0.4 + 0.5 * rnd.random(); cur = EYE_TARGETS[i % len(EYE_TARGETS)]
+        if t < tt + 0.08:
+            u = max(0.0, (t - tt) / 0.08); u = u * u * (3 - 2 * u) * 1.12
+            return (prev[0] + (cur[0] - prev[0]) * u, prev[1] + (cur[1] - prev[1]) * u)
+        if t < tt + hold:
+            u = min(1.0, (t - tt - 0.08) / 0.06); o = 1.12 - 0.12 * u
+            return (prev[0] + (cur[0] - prev[0]) * o, prev[1] + (cur[1] - prev[1]) * o)
+        tt += hold; prev = cur; i += 1
 def put_spike(im):
     """トゲトゲの玉だけが、振り子の弧をえがいて頭の上を通りすぎる。ひもはなし、切り口は下向きのまま（まろさん「かっとした方を下向きにして」）。
     通った瞬間がわかるように、うしろに残像を残す（まろさん「振り子がとおった瞬間をみせたい」）"""
@@ -170,9 +207,10 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     if '--check' in sys.argv:        # 門と荒れ地の確認用：引き、寄り
         a = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
+        EYE_LOOK[0] = (0.5, 0.6)
         b = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
         SPIKE_SWING[0] = 4
         d = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA)).convert('RGB')
-        SPIKE_SWING[0] = None
+        SPIKE_SWING[0] = None; EYE_LOOK[0] = (-0.55, 0.55)
         c = Image.new('RGB', (FW * 3 + 40, FH), (40, 40, 46)); c.paste(a, (0, 0)); c.paste(d, (FW + 20, 0)); c.paste(b, (FW * 2 + 40, 0))
         c.save(os.path.join(OUT, 'gate_check.png')); print('ok')
