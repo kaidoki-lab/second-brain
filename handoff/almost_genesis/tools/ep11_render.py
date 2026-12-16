@@ -45,7 +45,7 @@ def waste_ground(im):
 
 # ---- さびた楽園の門（P-11a）。木と同じ場所（木の根もと）に、木のかわりに立てる。すきまから楽園の緑が見える ----
 GATE = Image.open(os.path.join(PARTS, 'prop_gate.png')).convert('RGBA')
-GATE_H = 0.72               # 門の高さ（画面の割合）。ふたりよりずっと高い
+GATE_H = 0.85               # 門の高さ（画面の割合）。ふたりよりずっと高い
 _GATE_IN = [None]
 def gate_inside():
     """門の内側（すきまの所）：門の絵の穴を埋めた形 − 門の絵"""
@@ -67,10 +67,10 @@ def put_gate(im, grow=1.0, sway=0.0):
     v = paradise_view(); vy = int(HORIZON * FH)                               # 門の下のはしを楽園の地平線の少し下に合わせる
     view = v.crop((int(FW * 0.5 - gw / 2), vy - int(FH * 0.26), int(FW * 0.5 + gw / 2), FH)).resize((gw, gh))   # 楽園の地平線が、門の下から6割くらいに来る
     m = Image.fromarray((gate_inside() * 255).astype(np.uint8)).resize((gw, gh))
-    put_guards(im, back=True)                                                 # 門のうしろからぬっと立つ番
+    put_eye(im)                                                               # 目玉は門のうしろから、門の上に顔を出す
     view.putalpha(m); im.alpha_composite(view, (x, y))
     im.alpha_composite(GATE.resize((gw, gh), Image.LANCZOS), (x, y))
-    put_guards(im)
+    put_guards(im); put_spike(im)
     return None
 
 # ---- 門の番の機械（P-11b。何に使うかわからない、こわそうな機械。まろさん「なににつかうかよくわからないけど怖そうなものにしてもらうのはどう？」）----
@@ -79,9 +79,32 @@ GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') f
 #            名前      x      足もと  高さ（画面の割合。門の位置からの相対）
 # 2026-12-16 まろさん「小さすぎて門番になってない めちゃめちゃでかくして」→ 門と同じくらいの大きさに
 # 2026-12-16 まろさん「歯車と管もしたに下ろす」「ハサミと口の下において」→ 門の左右に2段：下に歯車と管、その上にハサミと口
-GUARD_AT = [('eye',    0.0, 0.03, 0.30, False), ('spike', 0.305, 0.04, 0.30, False),    # 目玉は門の真ん中の上（まろさん「めだまは門の中心」）、トゲは右の門柱の上
-            ('gear',  -0.50, 1.02, 0.42, False), ('tube',   0.50, 1.02, 0.42, False),  # 門の左右の地面
-            ('claw',  -0.53, 0.62, 0.40, False), ('mouth',  0.50, 0.62, 0.42, False)]  # その上に乗る
+# まろさん「目玉は土台をカット正面を向いているやつを使用」「トゲトゲは振り子のように時折頭上を素通りする」「ほかのは基本横向き」
+GUARD_AT = [('gear',  -0.43, 1.03, 0.42, False), ('tube',   0.47, 1.03, 0.42, False),  # 門の左右の地面
+            ('claw',  -0.52, 0.63, 0.52, False), ('mouth',  0.49, 0.63, 0.54, False)]  # その上に乗る
+EYE = Image.open(os.path.join(PARTS, 'guard_eye_head.png')).convert('RGBA')
+SPIKE = Image.open(os.path.join(PARTS, 'guard_spike_ball.png')).convert('RGBA')
+EYE_AT = (0.0, 0.10, 0.30)   # 目玉：門の真ん中の上。門のうしろから、門の上のはしに乗るように（ずれ、下のはしの高さ、高さ。門の高さの割合）
+SPIKE_SWING = [None]         # トゲトゲの振り子の角度（度、0＝真下）。None なら画面の外（いない）
+SPIKE_PIVOT, SPIKE_LEN, SPIKE_H = (0.0, -1.10), 1.25, 0.26      # 振り子の支点（門の上のはしから）、ひもの長さ、玉の高さ（門の高さの割合）
+def put_eye(im):
+    gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
+    dx, fy, h = EYE_AT; hh = int(gh * h); ww = int(EYE.width * hh / EYE.height)
+    im.alpha_composite(EYE.resize((ww, hh), Image.LANCZOS), (int(gx + dx * gh - ww / 2), int(gtop + fy * gh - hh)))
+def put_spike(im):
+    if SPIKE_SWING[0] is None: return
+    gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
+    px, py = gx + SPIKE_PIVOT[0] * gh, gtop + SPIKE_PIVOT[1] * gh; a = math.radians(SPIKE_SWING[0])
+    hh = int(gh * SPIKE_H); ww = int(SPIKE.width * hh / SPIKE.height)
+    bx, by = px + math.sin(a) * SPIKE_LEN * gh, py + math.cos(a) * SPIKE_LEN * gh             # 玉の上のはし
+    d = ImageDraw.Draw(im); n = 18                                                            # さびた鎖
+    for i in range(n):
+        u0, u1 = i / n, (i + 0.8) / n
+        d.line((px + (bx - px) * u0, py + (by - py) * u0, px + (bx - px) * u1, py + (by - py) * u1), fill=(150, 84, 44, 255), width=max(3, int(FW * 0.012)))
+        d.line((px + (bx - px) * u0, py + (by - py) * u0, px + (bx - px) * u1, py + (by - py) * u1), fill=(214, 140, 72, 255), width=max(1, int(FW * 0.005)))
+    b = SPIKE.resize((ww, hh), Image.LANCZOS).rotate(-SPIKE_SWING[0], expand=True, resample=Image.BICUBIC)
+    cx, cy = bx + math.sin(a) * hh * 0.5, by + math.cos(a) * hh * 0.5
+    im.alpha_composite(b, (int(cx - b.width / 2), int(cy - b.height / 2)))
 GUARD_LOOK = [None]          # 向く先の x。None なら門の真ん中
 GUARD_TURN = {}              # 名前 → -1〜1（1＝右向き、-1＝左向き）。動画で、くるっと向きを変えるとき
 GUARDS_F = {n: Image.open(os.path.join(PARTS, f'guard_{n}_front.png')).convert('RGBA') for n in GUARDS}
@@ -120,15 +143,15 @@ def compose11(outside=False, **kw):
 paradise_view()                  # 楽園の景色は、荒れ地に入れかえる前につくっておく
 CA = dict(coat=True, **A1)
 CEF = dict(bloom=1.0, **CE)
-ZOOM_OUT = (1.12, 0.5, 0.80)     # 楽園の外は引きの画を使わない（まろさん「ひきの絵はつかわない」）。門と番がおさまるくらいに寄る          # イヴルの頭の花は、10話目から咲いたまま
+ZOOM_OUT = (1.7, 0.53, 0.80)     # 楽園の外は引きの画を使わない（まろさん「ひきの絵はつかわない」「これぐらいアップが基本」）。番の機械は画面のはしで切れる          # イヴルの頭の花は、10話目から咲いたまま
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     if '--check' in sys.argv:        # 門と荒れ地の確認用：引き、寄り
-        a = compose11(outside=True, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
+        a = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
         b = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
-        GUARD_FRONT_ALL[0] = 1.0
-        d = compose11(outside=True, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA)).convert('RGB')
-        GUARD_FRONT_ALL[0] = 0.0
+        SPIKE_SWING[0] = 8
+        d = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA)).convert('RGB')
+        SPIKE_SWING[0] = None
         c = Image.new('RGB', (FW * 3 + 40, FH), (40, 40, 46)); c.paste(a, (0, 0)); c.paste(d, (FW + 20, 0)); c.paste(b, (FW * 2 + 40, 0))
         c.save(os.path.join(OUT, 'gate_check.png')); print('ok')
