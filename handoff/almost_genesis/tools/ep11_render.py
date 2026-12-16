@@ -69,7 +69,28 @@ def put_gate(im, grow=1.0, sway=0.0):
     m = Image.fromarray((gate_inside() * 255).astype(np.uint8)).resize((gw, gh))
     view.putalpha(m); im.alpha_composite(view, (x, y))
     im.alpha_composite(GATE.resize((gw, gh), Image.LANCZOS), (x, y))
+    put_guards(im)
     return None
+
+# ---- 門の番の機械（P-11b。何に使うかわからない、こわそうな機械。まろさん「なににつかうかよくわからないけど怖そうなものにしてもらうのはどう？」）----
+# 炎の剣のかわり。ふたつは門柱の上、四つは門の前の地面。前（顔）は絵では右向き。GUARD_LOOK の x（ふたりの絵の座標、画面の割合）のほうを向く
+GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') for n in ('eye', 'spike', 'claw', 'tube', 'gear', 'mouth')}
+#            名前      x      足もと  高さ（画面の割合。門の位置からの相対）
+GUARD_AT = [('eye',   -0.305, 0.03, 0.15), ('spike', 0.305, 0.03, 0.15),       # 門柱の上の玉に乗る（門の中心からのずれ、門の上のはしからの高さ。門の高さの割合）
+            ('claw',  -0.47, 0.99, 0.20), ('gear', -0.30, 1.04, 0.19),         # 門の前、左
+            ('mouth',  0.30, 1.04, 0.20), ('tube',   0.44, 0.99, 0.20)]        # 門の前、右
+GUARD_LOOK = [None]          # 向く先の x。None なら門の真ん中
+GUARD_TURN = {}              # 名前 → -1〜1（1＝右向き、-1＝左向き）。動画で、くるっと向きを変えるとき
+def put_guards(im):
+    gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
+    for n, dx, fy, h in GUARD_AT:
+        x = gx + dx * gh; y = gtop + fy * gh; g = GUARDS[n]
+        hh = int(FH * h); ww = int(g.width * hh / g.height)
+        look = GUARD_LOOK[0] * FW if GUARD_LOOK[0] is not None else gx
+        f = GUARD_TURN.get(n, 1.0 if look >= x else -1.0)
+        w2 = max(2, int(ww * abs(f))); gi = g.resize((w2, hh), Image.LANCZOS)
+        if f < 0: gi = gi.transpose(Image.FLIP_LEFT_RIGHT)
+        im.alpha_composite(gi, (int(x - w2 / 2), int(y - hh)))
 
 # ---- 楽園の外で描く：compose7 の中の、背景・草・芽・木を、荒れ地と門に入れかえる ----
 _C9 = compose9
