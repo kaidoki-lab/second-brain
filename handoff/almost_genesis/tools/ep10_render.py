@@ -23,6 +23,22 @@ def eve(parts, bloom=0.0, **kw):
         im.alpha_composite(f, (int(x - f.width / 2), int(y - f.height / 2)))
     return im, an
 
+# ---- イヴルが照れる：ほっぺを赤くする（照れ顔の絵がないので、いまの顔に赤みを足す。Claudeが足したこと）----
+BLUSH_OFF, BLUSH_R = (78.0, -30.0), 34          # 口からのほっぺの位置（左右）と大きさ（イヴルの絵の座標）
+_eve_noblush = eve
+def eve(parts, blush=0.0, **kw):
+    im, an = _eve_noblush(parts, **kw)
+    if blush > 0.01:
+        a = math.radians(kw.get('tilt', 0)); mx, my = an['mouth']
+        L = Image.new('RGBA', im.size); d = ImageDraw.Draw(L)
+        for sx in (-1, 1):
+            dx, dy = sx * BLUSH_OFF[0], BLUSH_OFF[1]
+            x = mx + dx * math.cos(a) + dy * math.sin(a); y = my - dx * math.sin(a) + dy * math.cos(a)
+            d.ellipse((x - BLUSH_R * 1.3, y - BLUSH_R * 0.8, x + BLUSH_R * 1.3, y + BLUSH_R * 0.8), fill=(240, 110, 110, int(150 * blush)))
+        L = L.filter(ImageFilter.GaussianBlur(BLUSH_R * 0.35))
+        la = np.array(L); la[..., 3] = np.minimum(la[..., 3], np.array(im)[..., 3]); im.alpha_composite(Image.fromarray(la))
+    return im, an
+
 # ---- アダモ：コートの前から、残っている片腕（画面の右の腕）だけ出す。コートの上に描く ----
 ARM = [None]
 _put_adamo4_ep8 = put_adamo4
@@ -63,7 +79,7 @@ def props9(snake_kw=None, t=0.0, leaf=((0.80, 0.92), 80, 1.6)):
     return f
 
 # ---- フキダシ：蛇とアダモ（イヴルより左にいる）のフキダシは、口から左上へ出す（2026-12-15 まろさん「ヘビとアダモの台詞でイブルの顔が隠れてしまっている」） ----
-EVE_LINES = {'なにしてるの', '……じゃあ、わたしは？', '……しってる'}   # イヴルのフキダシは、いつもの右
+EVE_LINES = {'なにしてるの', '……じゃあ、わたしは？', '……イヴル！'}   # イヴルのフキダシは、いつもの右
 BAL_LEFT_X = 0.52            # 口がこれより左（画面の割合）なら、フキダシを左へ
 def balloon(im, text, mouth, top, size=0.06):
     f = ImageFont.truetype(FONT, int(FW * size)); d = ImageDraw.Draw(im)
@@ -118,10 +134,10 @@ BEATS10 = [
                       gtext=[('……明るさを、', 0.09), ('下げるのである', 0.15)], gsize=0.07)),
   ('10 わたしは？', dict(zoom=True, t=29.5, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
                     etext='……じゃあ、わたしは？')),
-  ('11 イヴル', dict(zoom=True, t=33.0, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
-                  atext='……イヴル')),
-  ('12 しってる', dict(zoom=ZE, t=37.0, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='uttori', tilt=-12, bloom=1.0, **CE),
-                   adamo_kw=dict(expr='futsu', **CA), etext='……しってる')),
+  ('11 やわらかい', dict(zoom=True, t=33.0, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='odoroki', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
+                  atext='……やわらかい')),
+  ('12 イヴル！', dict(zoom=ZE, t=37.0, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='uttori', tilt=-12, bloom=1.0, blush=1.0, **CE),
+                   adamo_kw=dict(expr='futsu', **CA), etext='……イヴル！')),
 ]
 
 if __name__ == '__main__':
