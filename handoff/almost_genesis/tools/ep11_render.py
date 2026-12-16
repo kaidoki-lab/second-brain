@@ -82,7 +82,7 @@ GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') f
 # まろさん「目玉は土台をカット正面を向いているやつを使用」「トゲトゲは振り子のように時折頭上を素通りする」「ほかのは基本横向き」
 # まろさん「土台がみえてる」「ハサミと歯を斜めに角度つけて」→ 土台を切った絵（parts/guard_*_head.png）を使い、切り口は画面の外へ。ハサミと口はふたりへ向けて斜めに
 #             名前    ずれ   足もと  高さ  うしろ  かたむき（度、ふたりのほうへ下向き）。高さと足もとは、土台を切る前の絵の大きさで
-GUARD_AT = [('gear',  -0.42, 1.37, 0.66, False, 0), ('tube',   0.44, 1.37, 0.66, False, 0),   # 門の左右の下（下半分は画面の外）
+GUARD_AT = [('gear',  -0.42, 1.22, 0.66, False, 0), ('tube',   0.44, 1.22, 0.66, False, 0),   # 門の左右の下（下半分は画面の外）
             ('claw',  -0.40, 0.80, 0.64, False, 28), ('mouth',  0.40, 0.84, 0.66, False, 24)] # その上から、ふたりへ斜めに
 GUARDS_H = {n: Image.open(os.path.join(PARTS, f'guard_{n}_head.png')).convert('RGBA') for n in ('claw', 'mouth', 'gear', 'tube')}
 EYE = Image.open(os.path.join(PARTS, 'guard_eye_head.png')).convert('RGBA')
@@ -151,6 +151,12 @@ GUARD_TURN = {}              # 名前 → -1〜1（1＝右向き、-1＝左向�
 GUARDS_F = {n: Image.open(os.path.join(PARTS, f'guard_{n}_front.png')).convert('RGBA') for n in GUARDS}
 GUARD_FRONT = {}             # 名前 → 0〜1。1＝正面（こっち）を向く。横向きから、くるっと正面へ（2026-12-16 まろさん「横向き→正面に切りかえ」）
 GUARD_FRONT_ALL = [0.0]      # 全部まとめて正面を向く度合い（GUARD_FRONT にない機械）
+GUARDS_SHUT = {n: Image.open(os.path.join(PARTS, f'guard_{n}_closed_head.png')).convert('RGBA') for n in ('claw', 'mouth')}
+GUARD_SHUT = {}              # 名前 → True で閉じた絵（2026-12-16 まろさん「ハサミと歯の差分を用意した」「ひらいて閉じるを繰り返すようにかさねて」）
+def chomp(t, period=0.9, phase=0.0, shut=0.3):
+    """ガシャン、ガシャン：period 秒ごとに shut 秒だけ閉じる"""
+    return ((t + phase) % period) < shut
+# 足もとの2体は、首の下に柱をのばして画面の下まで（まろさん「足元の歯車と管をもっとうえにして」：上げても宙に浮かない）
 GUARD_POST = ('gear', 'tube')  # 足もとの2体は、寄ったあとの画面に描く（キャンバスの下で切れて、地面にうまって見えたので。まろさん「じめんにうまっているからなおして」）
 def put_guards(im, back=False, post=None):
     """post=None：門といっしょに（GUARD_POST 以外）。post=(S, map)：寄ったあとの画面に GUARD_POST だけ。S は倍率、map は門の座標→画面の座標"""
@@ -164,7 +170,7 @@ def put_guards(im, back=False, post=None):
         f = GUARD_TURN.get(n, 1.0 if look >= x else -1.0)
         full = GUARDS[n]                                                    # 大きさは土台を切る前の絵で決める
         if u > 0.5 and n != 'claw': g, k = GUARDS_F[n], (u - 0.5) * 2; f = 1.0; full = g
-        else: g, k = GUARDS_H.get(n, GUARDS[n]), (1 - u * 2 if n != 'claw' else 1.0)
+        else: g, k = (GUARDS_SHUT[n] if GUARD_SHUT.get(n) else GUARDS_H.get(n, GUARDS[n])), (1 - u * 2 if n != 'claw' else 1.0)
         s_ = gh * h / full.height * S; hh = max(2, int(g.height * s_)); ww = int(g.width * s_)
         w2 = max(2, int(ww * abs(f) * max(0.05, k))); gi = g.resize((w2, hh), Image.LANCZOS)
         if f < 0: gi = gi.transpose(Image.FLIP_LEFT_RIGHT)
@@ -209,8 +215,8 @@ if __name__ == '__main__':
         a = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
         EYE_LOOK[0] = (0.5, 0.6)
         b = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
-        SPIKE_SWING[0] = 4
+        SPIKE_SWING[0] = 4; GUARD_SHUT.update(claw=True, mouth=True)
         d = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA)).convert('RGB')
-        SPIKE_SWING[0] = None; EYE_LOOK[0] = (-0.55, 0.55)
+        SPIKE_SWING[0] = None; GUARD_SHUT.clear(); EYE_LOOK[0] = (-0.55, 0.55)
         c = Image.new('RGB', (FW * 3 + 40, FH), (40, 40, 46)); c.paste(a, (0, 0)); c.paste(d, (FW + 20, 0)); c.paste(b, (FW * 2 + 40, 0))
         c.save(os.path.join(OUT, 'gate_check.png')); print('ok')
