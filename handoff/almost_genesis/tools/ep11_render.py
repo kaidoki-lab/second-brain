@@ -79,8 +79,11 @@ GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') f
 # 2026-12-16 まろさん「小さすぎて門番になってない めちゃめちゃでかくして」→ 門と同じくらいの大きさに
 # 2026-12-16 まろさん「歯車と管もしたに下ろす」「ハサミと口の下において」→ 門の左右に2段：下に歯車と管、その上にハサミと口
 # まろさん「目玉は土台をカット正面を向いているやつを使用」「トゲトゲは振り子のように時折頭上を素通りする」「ほかのは基本横向き」
-GUARD_AT = [('gear',  -0.36, 1.14, 0.50, False), ('tube',   0.39, 1.14, 0.50, False),  # 門の左右の地面（下のはしに一部だけ見える）
-            ('claw',  -0.38, 0.74, 0.64, False), ('mouth',  0.38, 0.74, 0.66, False)]  # その上に乗る（画面の左右に一部だけ見える）
+# まろさん「土台がみえてる」「ハサミと歯を斜めに角度つけて」→ 土台を切った絵（parts/guard_*_head.png）を使い、切り口は画面の外へ。ハサミと口はふたりへ向けて斜めに
+#             名前    ずれ   足もと  高さ  うしろ  かたむき（度、ふたりのほうへ下向き）。高さと足もとは、土台を切る前の絵の大きさで
+GUARD_AT = [('gear',  -0.36, 1.44, 0.50, False, 0), ('tube',   0.39, 1.44, 0.50, False, 0),   # 門の左右の下（下半分は画面の外）
+            ('claw',  -0.40, 0.80, 0.64, False, 28), ('mouth',  0.40, 0.84, 0.66, False, 24)] # その上から、ふたりへ斜めに
+GUARDS_H = {n: Image.open(os.path.join(PARTS, f'guard_{n}_head.png')).convert('RGBA') for n in ('claw', 'mouth', 'gear', 'tube')}
 EYE = Image.open(os.path.join(PARTS, 'guard_eye_head.png')).convert('RGBA')
 SPIKE = Image.open(os.path.join(PARTS, 'guard_spike_ball.png')).convert('RGBA')
 EYE_AT = (0.0, 0.16, 0.30)   # 目玉：門の真ん中。門が大きく上が画面の外なので、門の内がわから鉄の棒ごしに見る（ずれ、下のはしの高さ、高さ。門の高さの割合）
@@ -111,19 +114,21 @@ GUARD_FRONT = {}             # 名前 → 0〜1。1＝正面（こっち）を�
 GUARD_FRONT_ALL = [0.0]      # 全部まとめて正面を向く度合い（GUARD_FRONT にない機械）
 def put_guards(im, back=False):
     gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
-    for n, dx, fy, h, bk in GUARD_AT:
+    for n, dx, fy, h, bk, tilt in GUARD_AT:
         if bk != back: continue
         x = gx + dx * gh; y = gtop + fy * gh
         u = GUARD_FRONT.get(n, GUARD_FRONT_ALL[0])
         look = GUARD_LOOK[0] * FW if GUARD_LOOK[0] is not None else gx
         f = GUARD_TURN.get(n, 1.0 if look >= x else -1.0)
-        if u > 0.5: g, k = GUARDS_F[n], (u - 0.5) * 2; f = 1.0 if n != 'claw' else f   # 正面の絵（ハサミは横向きの絵しかない）
-        else: g, k = GUARDS[n], 1 - u * 2
-        hh = int(gh * h); ww = int(g.width * hh / g.height)
+        full = GUARDS[n]                                                    # 大きさは土台を切る前の絵で決める
+        if u > 0.5 and n != 'claw': g, k = GUARDS_F[n], (u - 0.5) * 2; f = 1.0; full = g
+        else: g, k = GUARDS_H.get(n, GUARDS[n]), (1 - u * 2 if n != 'claw' else 1.0)
+        s_ = gh * h / full.height; hh = max(2, int(g.height * s_)); ww = int(g.width * s_)
         w2 = max(2, int(ww * abs(f) * max(0.05, k))); gi = g.resize((w2, hh), Image.LANCZOS)
         if f < 0: gi = gi.transpose(Image.FLIP_LEFT_RIGHT)
-        im.alpha_composite(gi, (int(x - w2 / 2), int(y - hh)))
-
+        if tilt: gi = gi.rotate(-tilt if f > 0 else tilt, expand=True, resample=Image.BICUBIC)
+        top = y - gh * h                                                   # 絵の上のはし（土台を切る前と同じ）
+        im.alpha_composite(gi, (int(x - gi.width / 2), int(top + hh / 2 - gi.height / 2)))
 
 # ---- 楽園の外で描く：compose7 の中の、背景・草・芽・木を、荒れ地と門に入れかえる ----
 _C9 = compose9
