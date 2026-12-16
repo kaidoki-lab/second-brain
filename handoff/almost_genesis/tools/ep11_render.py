@@ -67,6 +67,7 @@ def put_gate(im, grow=1.0, sway=0.0):
     v = paradise_view(); vy = int(HORIZON * FH)                               # 門の下のはしを楽園の地平線の少し下に合わせる
     view = v.crop((int(FW * 0.5 - gw / 2), vy - int(FH * 0.26), int(FW * 0.5 + gw / 2), FH)).resize((gw, gh))   # 楽園の地平線が、門の下から6割くらいに来る
     m = Image.fromarray((gate_inside() * 255).astype(np.uint8)).resize((gw, gh))
+    put_guards(im, back=True)                                                 # 門のうしろからぬっと立つ番
     view.putalpha(m); im.alpha_composite(view, (x, y))
     im.alpha_composite(GATE.resize((gw, gh), Image.LANCZOS), (x, y))
     put_guards(im)
@@ -76,16 +77,18 @@ def put_gate(im, grow=1.0, sway=0.0):
 # 炎の剣のかわり。ふたつは門柱の上、四つは門の前の地面。前（顔）は絵では右向き。GUARD_LOOK の x（ふたりの絵の座標、画面の割合）のほうを向く
 GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') for n in ('eye', 'spike', 'claw', 'tube', 'gear', 'mouth')}
 #            名前      x      足もと  高さ（画面の割合。門の位置からの相対）
-GUARD_AT = [('eye',   -0.305, 0.03, 0.15), ('spike', 0.305, 0.03, 0.15),       # 門柱の上の玉に乗る（門の中心からのずれ、門の上のはしからの高さ。門の高さの割合）
-            ('claw',  -0.47, 0.99, 0.20), ('gear', -0.30, 1.04, 0.19),         # 門の前、左
-            ('mouth',  0.30, 1.04, 0.20), ('tube',   0.44, 0.99, 0.20)]        # 門の前、右
+# 2026-12-16 まろさん「小さすぎて門番になってない めちゃめちゃでかくして」→ 門と同じくらいの大きさに
+GUARD_AT = [('gear',  -0.20, 0.42, 0.62, True), ('tube',   0.22, 0.40, 0.64, True),   # 門のうしろから、門の上に頭を出す（大きい）
+            ('eye',   -0.305, 0.04, 0.30, False), ('spike', 0.305, 0.04, 0.30, False),  # 門柱の上の玉に乗る
+            ('claw',  -0.60, 1.02, 0.70, False), ('mouth',  0.55, 1.02, 0.72, False)]  # 門の左右に立つ（門と同じくらい）
 GUARD_LOOK = [None]          # 向く先の x。None なら門の真ん中
 GUARD_TURN = {}              # 名前 → -1〜1（1＝右向き、-1＝左向き）。動画で、くるっと向きを変えるとき
-def put_guards(im):
+def put_guards(im, back=False):
     gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
-    for n, dx, fy, h in GUARD_AT:
+    for n, dx, fy, h, bk in GUARD_AT:
+        if bk != back: continue
         x = gx + dx * gh; y = gtop + fy * gh; g = GUARDS[n]
-        hh = int(FH * h); ww = int(g.width * hh / g.height)
+        hh = int(gh * h); ww = int(g.width * hh / g.height)
         look = GUARD_LOOK[0] * FW if GUARD_LOOK[0] is not None else gx
         f = GUARD_TURN.get(n, 1.0 if look >= x else -1.0)
         w2 = max(2, int(ww * abs(f))); gi = g.resize((w2, hh), Image.LANCZOS)
@@ -99,20 +102,23 @@ def compose11(outside=False, **kw):
     if not outside: return _C9(**kw)
     saved = world_bg_para, far_trees, grass, sprouts, put_tree, props9
     p9 = props9
+    global TREE_WIDE_DX
+    saved_dx = TREE_WIDE_DX; TREE_WIDE_DX = 0.0                                # 引きの画で、門を画面の真ん中に（番の機械が切れないように）
     world_bg_para = world_bg_waste; far_trees = lambda im: None; grass = waste_ground
     sprouts = lambda *a, **k: None; put_tree = put_gate
     props9 = lambda s=None, t=0.0, leaf=None: p9(s, t, None)        # 楽園の外には、落ち葉はない
     try: return _C9(**kw)
-    finally: world_bg_para, far_trees, grass, sprouts, put_tree, props9 = saved
+    finally: world_bg_para, far_trees, grass, sprouts, put_tree, props9 = saved; TREE_WIDE_DX = saved_dx
 
 paradise_view()                  # 楽園の景色は、荒れ地に入れかえる前につくっておく
 CA = dict(coat=True, **A1)
-CEF = dict(bloom=1.0, **CE)          # イヴルの頭の花は、10話目から咲いたまま
+CEF = dict(bloom=1.0, **CE)
+ZOOM_OUT = (ZOOM[0], ZOOM[1] - TREE_WIDE_DX, ZOOM[2])   # 楽園の外の寄り（門を真ん中にしたぶん、ふたりも左へずれる）          # イヴルの頭の花は、10話目から咲いたまま
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     if '--check' in sys.argv:        # 門と荒れ地の確認用：引き、寄り
         a = compose11(outside=True, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
-        b = compose11(outside=True, zoom=True, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
+        b = compose11(outside=True, zoom=ZOOM_OUT, t=24.0, glow=0.0, mood='heijou', eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA)).convert('RGB')
         c = Image.new('RGB', (FW * 2 + 20, FH), (40, 40, 46)); c.paste(a, (0, 0)); c.paste(b, (FW + 20, 0))
         c.save(os.path.join(OUT, 'gate_check.png')); print('ok')
