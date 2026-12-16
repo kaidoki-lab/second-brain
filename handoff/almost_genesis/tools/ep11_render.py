@@ -291,7 +291,7 @@ BEATS11 = [
   ('6 すべる', {}, dict(t=19.0, glow=1.2, mood='ikari', mech='mech_6_hoshutsu', emerge=1.0, active=0.6, slide=SL,
                  eve_kw=dict(expr='odoroki', dx=SL, **CEF), adamo_kw=dict(expr='odoroki', dx=SL, **CA), atext='……あ', etext='ちょっと')),
   ('7 楽園の外', dict(GUARD_SHUT=dict(claw=True, mouth=True), EYE_LOOK=(0.0, 0.7)), dict(t=23.0, eve_kw=dict(expr='odoroki', **CEF), adamo_kw=dict(expr='odoroki', **CA), **OUTK)),
-  ('8 ちり', dict(EYE_LOOK=(-0.55, 0.6)), dict(t=27.0, eve_kw=dict(expr='futsu', **CEF), adamo_kw=dict(expr='futsu', **CA), atext='ちり', **OUTK)),
+  ('8 ちり、しかない', dict(EYE_LOOK=(-0.55, 0.6)), dict(t=27.0, eve_kw=dict(expr='futsu', **CEF), adamo_kw=dict(expr='futsu', **CA), atext='ちり、しかない', **OUTK)),
   ('9 食べないで', dict(EYE_LOOK=(0.5, 0.6), SPIKE_SWING=4, GUARD_SHUT=dict(mouth=True)), dict(t=30.5, eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='odoroki', **CA), etext='……食べないで', **OUTK)),
   ('10 出入り自由', dict(EYE_LOOK=(0.7, 0.6)), dict(t=34.5, snake_kw=dict(**SNAKE_GATE, expr='warudakumi'), eve_kw=dict(expr='akire', **CEF), adamo_kw=dict(expr='futsu', **CA),
                  stext='ぼくは、出入り自由なんだけどね', **OUTK)),
