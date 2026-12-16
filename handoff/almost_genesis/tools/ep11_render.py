@@ -45,7 +45,7 @@ def waste_ground(im):
 
 # ---- さびた楽園の門（P-11a）。木と同じ場所（木の根もと）に、木のかわりに立てる。すきまから楽園の緑が見える ----
 GATE = Image.open(os.path.join(PARTS, 'prop_gate.png')).convert('RGBA')
-GATE_H = 0.85               # 門の高さ（画面の割合）。ふたりよりずっと高い
+GATE_H = 0.72               # 門の高さ（画面の割合）。ふたりよりずっと高い
 _GATE_IN = [None]
 def gate_inside():
     """門の内側（すきまの所）：門の絵の穴を埋めた形 − 門の絵"""
@@ -78,9 +78,10 @@ def put_gate(im, grow=1.0, sway=0.0):
 GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') for n in ('eye', 'spike', 'claw', 'tube', 'gear', 'mouth')}
 #            名前      x      足もと  高さ（画面の割合。門の位置からの相対）
 # 2026-12-16 まろさん「小さすぎて門番になってない めちゃめちゃでかくして」→ 門と同じくらいの大きさに
-GUARD_AT = [('gear',  -0.20, 0.42, 0.62, True), ('tube',   0.22, 0.40, 0.64, True),   # 門のうしろから、門の上に頭を出す（大きい）
-            ('eye',   -0.305, 0.04, 0.30, False), ('spike', 0.305, 0.04, 0.30, False),  # 門柱の上の玉に乗る
-            ('claw',  -0.60, 1.02, 0.70, False), ('mouth',  0.55, 1.02, 0.72, False)]  # 門の左右に立つ（門と同じくらい）
+# 2026-12-16 まろさん「歯車と管もしたに下ろす」「ハサミと口の下において」→ 門の左右に2段：下に歯車と管、その上にハサミと口
+GUARD_AT = [('eye',    0.0, 0.03, 0.30, False), ('spike', 0.305, 0.04, 0.30, False),    # 目玉は門の真ん中の上（まろさん「めだまは門の中心」）、トゲは右の門柱の上
+            ('gear',  -0.50, 1.02, 0.42, False), ('tube',   0.50, 1.02, 0.42, False),  # 門の左右の地面
+            ('claw',  -0.53, 0.62, 0.40, False), ('mouth',  0.50, 0.62, 0.42, False)]  # その上に乗る
 GUARD_LOOK = [None]          # 向く先の x。None なら門の真ん中
 GUARD_TURN = {}              # 名前 → -1〜1（1＝右向き、-1＝左向き）。動画で、くるっと向きを変えるとき
 GUARDS_F = {n: Image.open(os.path.join(PARTS, f'guard_{n}_front.png')).convert('RGBA') for n in GUARDS}
@@ -119,7 +120,7 @@ def compose11(outside=False, **kw):
 paradise_view()                  # 楽園の景色は、荒れ地に入れかえる前につくっておく
 CA = dict(coat=True, **A1)
 CEF = dict(bloom=1.0, **CE)
-ZOOM_OUT = (ZOOM[0], ZOOM[1] - TREE_WIDE_DX, ZOOM[2])   # 楽園の外の寄り（門を真ん中にしたぶん、ふたりも左へずれる）          # イヴルの頭の花は、10話目から咲いたまま
+ZOOM_OUT = (1.12, 0.5, 0.80)     # 楽園の外は引きの画を使わない（まろさん「ひきの絵はつかわない」）。門と番がおさまるくらいに寄る          # イヴルの頭の花は、10話目から咲いたまま
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
