@@ -44,12 +44,12 @@ def tree_mask():
     if _TREE[0] is None:
         c = Image.new('RGBA', (FW, FH)); put_tree(c, 1.0); _TREE[0] = np.array(c)[..., 3] > 40
     return _TREE[0]
-def put_snake_peek(lay, t, **kw):
-    """蛇を別の板に描き、木に重なるところは消す（胴体が木のうしろ）。頭のまわりだけは木の前に残す"""
+def put_snake_peek(lay, t, half=False, **kw):
+    """蛇を別の板に描き、木に重なるところは消す（胴体が木のうしろ）。頭のまわりだけは木の前に残す。half：頭も木のうしろ（はしから半分のぞく）"""
     S = Image.new('RGBA', lay.size); r = put_snake(S, t=t, **kw)
     (mx, my), top = r; cx, cy = mx, (my + top) / 2; R = FW * 0.085 * SNAKE_K / 0.62
     yy, xx = np.ogrid[:lay.size[1], :lay.size[0]]
-    keep = ~tree_mask() | ((xx - cx) ** 2 + (yy - cy) ** 2 < R * R)   # 木に重なるところは消す（頭のまわりは残す）
+    keep = ~tree_mask() if half else (~tree_mask() | ((xx - cx) ** 2 + (yy - cy) ** 2 < R * R))   # 木に重なるところは消す（頭のまわりは残す）
     a = np.array(S); a[..., 3] = np.where(keep, a[..., 3], 0); lay.alpha_composite(Image.fromarray(a))
     return r
 _props9_ep9 = props9
@@ -84,7 +84,14 @@ def balloon(im, text, mouth, top, size=0.06):
 def branch_pts(hx, hy):
     """左の枝の下から、首がまっすぐ上へ枝の中にのびる道すじ（ふたりの絵の座標、ピクセル）"""
     return [(hx * FW, hy * FH), (hx * FW, (hy - 0.03) * FH), (hx * FW + 4, 0.355 * FH), (0.28 * FW, 0.335 * FH), (0.18 * FW, 0.325 * FH), (0.08 * FW, 0.33 * FH)]
-SR = dict(head=(0.36, 0.43), pts=branch_pts(0.36, 0.43), peek=True)  # 10〜12：蛇はイヴルの上から見下ろす（左のつぼみが蛇の体でかくれないように）
+# 蛇はしゃべるたびに別の所からニュッと出る。しゃべらない間は木のうしろにかくれる（2026-12-16 まろさん「しゃべるたびに別のところからでる方が蛇のあまのじゃく感がでる？」→「おけ」）
+def P(*xy): return [(x * FW, y * FH) for x, y in xy]
+SPOTS = {
+  'A': dict(head=(0.36, 0.43), pts=P((0.36, 0.43), (0.36, 0.40), (0.362, 0.355), (0.28, 0.335), (0.18, 0.325), (0.08, 0.33)), peek=True),   # 左の枝の下からぶらさがる
+  'B': dict(head=(0.61, 0.485), pts=P((0.61,0.485),(0.58,0.50),(0.55,0.52),(0.52,0.55)), peek=True, half=True),   # 幹の右のはしから半分
+  'C': dict(head=(0.80, 0.49), pts=P((0.80, 0.49), (0.80, 0.46), (0.805, 0.41), (0.84, 0.37), (0.92, 0.36)), peek=True),                    # 右の葉っぱの下からぶらさがる
+}
+SR = SPOTS['A']  # 10〜12：蛇はイヴルの上から見下ろす（左のつぼみが蛇の体でかくれないように）
 ZE = (3.2, 0.62, 0.69)       # 12：イヴルの顔に大きく寄る（花が咲くのが見えるように）
 W5 = 0.5
 CA = dict(coat=True, **A1)
@@ -95,25 +102,25 @@ BEATS10 = [
                  atext='これは、うまい')),
   ('2 かたい', dict(zoom=True, t=5.0, glow=1.0, mood='heijou', eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', arm_out=P_TREE, dx=PDX, **CA),
                  atext='これは、かたい')),
-  ('3 ぼくは？', dict(zoom=ZS, t=8.0, glow=1.0, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('3 ぼくは？', dict(zoom=ZS, t=8.0, glow=1.0, mood='heijou', snake_kw=dict(**SPOTS['A']), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
                   stext='ぼくは？')),
-  ('4 ひも', dict(zoom=ZS, t=10.5, glow=1.0, mood='heijou', snake_kw=dict(**S0), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', arm_out=P_SNAKE, dx=PDX, **CA),
+  ('4 ひも', dict(zoom=ZS, t=10.5, glow=1.0, mood='heijou', snake_kw=dict(**SPOTS['A']), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', arm_out=P_SNAKE, dx=PDX, **CA),
                atext='ひも')),
-  ('5 ……ひも', dict(zoom=ZS, t=13.0, glow=1.0, mood='heijou', snake_kw=dict(head=(0.45, 0.60), expr='konwaku'), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('5 ……ひも', dict(zoom=ZS, t=13.0, glow=1.0, mood='heijou', snake_kw=dict(**SPOTS['B'], expr='konwaku'), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
                   stext='……ひも')),
-  ('6 なにしてるの', dict(zoom=True, t=16.0, glow=1.0, mood='heijou', snake_kw=dict(head=(0.45, 0.60), expr='konwaku'), eve_kw=dict(expr='akire', **CE),
+  ('6 なにしてるの', dict(zoom=True, t=16.0, glow=1.0, mood='heijou', snake_kw=None, eve_kw=dict(expr='akire', **CE),
                      adamo_kw=dict(expr='futsu', **CA), etext='なにしてるの', atext='なまえ、つけてる', ebx=0.50)),
-  ('7 神は？', dict(t=19.5, glow=1.7, mood='tokui', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('7 神は？', dict(t=19.5, glow=1.7, mood='tokui', snake_kw=None, eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='futsu', **CA),
                 gtext=[('神は？', 0.09), ('神はなんであるか？', 0.15)])),
-  ('8 まぶしい', dict(zoom=True, t=23.0, glow=1.7, mood='tokui', snake_kw=dict(**S0), eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='konwaku', **CA),
+  ('8 まぶしい', dict(zoom=True, t=23.0, glow=1.7, mood='tokui', snake_kw=None, eve_kw=dict(expr='futsu', **CE), adamo_kw=dict(expr='konwaku', **CA),
                   atext='まぶしい')),
-  ('9 明るさを下げる', dict(t=26.0, glow=0.45, mood='konwaku', snake_kw=dict(**S0, expr='oowarai'), eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('9 明るさを下げる', dict(t=26.0, glow=0.45, mood='konwaku', snake_kw=None, eve_kw=dict(expr='akire', **CE), adamo_kw=dict(expr='futsu', **CA),
                       gtext=[('……明るさを、', 0.09), ('下げるのである', 0.15)], gsize=0.07)),
-  ('10 わたしは？', dict(zoom=True, t=29.5, glow=0.6, mood='heijou', snake_kw=dict(**SR), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('10 わたしは？', dict(zoom=True, t=29.5, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
                     etext='……じゃあ、わたしは？')),
-  ('11 イヴル', dict(zoom=True, t=33.0, glow=0.6, mood='heijou', snake_kw=dict(**SR), eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
+  ('11 イヴル', dict(zoom=True, t=33.0, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='futsu', tilt=-12, **CE), adamo_kw=dict(expr='futsu', **CA),
                   atext='……イヴル')),
-  ('12 しってる', dict(zoom=ZE, t=37.0, glow=0.6, mood='heijou', snake_kw=dict(**SR, expr='akire'), eve_kw=dict(expr='uttori', tilt=-12, bloom=1.0, **CE),
+  ('12 しってる', dict(zoom=ZE, t=37.0, glow=0.6, mood='heijou', snake_kw=None, eve_kw=dict(expr='uttori', tilt=-12, bloom=1.0, **CE),
                    adamo_kw=dict(expr='futsu', **CA), etext='……しってる')),
 ]
 
