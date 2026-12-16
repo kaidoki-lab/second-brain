@@ -44,8 +44,9 @@ def _face_head(parts, expr):
     return c
 
 def eve(parts, expr='futsu', armR=(-6, 4, 0), armL=(-6, 4, 0), hand='hand_open', handL=None,
-        legR=(0, 0, 0), legL=(0, 0, 0), tilt=0, coat=None):
-    """coat：8話目のコート（透過PNGの Image）。胴体の上、頭の下に重ねる"""
+        legR=(0, 0, 0), legL=(0, 0, 0), tilt=0, coat=None, front=False):
+    """coat：8話目のコート（透過PNGの Image）。胴体の上、頭の下に重ねる
+    front：腕を頭の前に描く（12話目、自分の手で顔をかくす。2026-12-16 まろさん「もともとある2本の手」）"""
     P, head, tor, BD, BU, F = _load(parts)
     def rend(i, m, k):
         im = P[i]; (tx, ty), b = J[i]
@@ -80,6 +81,8 @@ def eve(parts, expr='futsu', armR=(-6, 4, 0), armL=(-6, 4, 0), hand='hand_open',
     nx, ny = tx + 258 * S, ty + 8 * S + 12
     D = int(2 * math.hypot(*Hd.size)); big = Image.new('RGBA', (D, D)); big.paste(Hd, (int(D / 2 - 440 * HS), int(D / 2 - 575 * HS)))
     big = big.rotate(tilt, resample=Image.BICUBIC, center=(D / 2, D / 2)); can.alpha_composite(big, (int(nx - D / 2), int(ny - D / 2)))
+    if front:
+        for big, p in chain([0, 1, h1], J2('shL'), armR, False, K) + chain([0, 1, h2], J2('shR'), [-a for a in armL], True, K): can.alpha_composite(big, p)
     bb = can.getbbox()
     mouth = (nx + (FACE_C[0] - 440) * HS, ny + (FACE_C[1] + FACE_R * 0.45 - 575) * HS)
     return can, {'mouth': mouth, 'top': bb[1], 'feet': bb[3], 'cx': nx}

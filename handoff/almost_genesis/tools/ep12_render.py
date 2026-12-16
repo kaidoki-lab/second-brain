@@ -136,7 +136,7 @@ BEATS12 = [
   ('7 なんで？', {}, dict(zoom=ZR, eve_kw=E('ikari', blush=1.0, tilt=-12), adamo_kw=A('konwaku'), atext='なんで？', **G12)),
   ('8 ……なんでも', {}, dict(zoom=ZH, eve_kw=E('akire', blush=1.0, tilt=-14), adamo_kw=A('futsu'), etext='……なんでも', **G12)),
   ('9 ぼくは、いいよ', dict(COAT_OPEN=1.0), dict(zoom=ZR, eve_kw=E('odoroki', blush=0.6), adamo_kw=A('oowarai', coat=False), atext='ぼくは、いいよ', **G12)),
-  ('10 見せなくていい！', dict(COAT_OPEN=1.0), dict(zoom=ZR, eve_kw=E('odoroki', blush=1.0), adamo_kw=A('futsu', coat=False), cover=True, etext='見せなくていい！', **G12)),
+  ('10 見せなくていい！', dict(COAT_OPEN=1.0), dict(zoom=ZR, eve_kw=E('odoroki', blush=1.0, armR=(-120, -110, -20), armL=(-120, -110, -20), front=True), adamo_kw=A('futsu', coat=False), etext='見せなくていい！', **G12)),
 ]
 def set12(ROCK=True, NOTES=0.0, COAT_OPEN=0.0):
     ROCK_ON[0] = ROCK; globals()['NOTES'][0] = NOTES; globals()['COAT_OPEN'][0] = COAT_OPEN

@@ -32,6 +32,8 @@ ROCK_T = 4.8          # 歩いてくる画 → 岩かげ
 SLAP = 18.8           # ぱしっ
 COAT_T = 25.0         # コートをばさっとぬぐ
 DON = 30.0
+COVER_T = 27.3        # イヴルが腕で顔をかくす
+EVE_COVER = (-120, -110, -20)
 BGM_TAIL = 3.0
 BGM_START = max(VO['10'] + VLEN['10'] * SPEED, DON + 0.3) / SPEED + 0.12
 END = (BGM_START + BGM_TAIL) * SPEED
@@ -136,6 +138,11 @@ def eve_state(t):
     w = win(t, 22.2, 25.2, 0.4); kw['tilt'] = kw['tilt'] * (1 - w) + (-14 + 2 * math.sin(t * 1.3)) * w   # そっぽ
     if 22.2 <= t < 25.2: kw['expr'] = 'akire'
     if t >= 25.2: kw['expr'] = 'odoroki'
+    # 見せなくていい！：自分の2本の腕を上げて顔をかくす（2026-12-16 まろさん「もともとある2本の手」）
+    w = win(t, COVER_T, 99, 0.25)
+    if w > 0:
+        lerp = lambda a, b: tuple(x * (1 - w) + y * w for x, y in zip(a, b))
+        kw['armR'] = lerp(kw['armR'], EVE_COVER); kw['armL'] = lerp(kw['armL'], EVE_COVER); kw['front'] = w > 0.3
     return kw
 
 
@@ -148,8 +155,7 @@ def make_frame(n):
     kwA, kwE = adamo_state(t), eve_state(t)
     ROCK_ON[0] = t >= ROCK_T; NOTES[0] = 1.0 if t < ROCK_T else 0.0
     COAT_OPEN[0] = min(1.0, max(0.0, (t - COAT_T) / 0.35)) if t >= COAT_T else 0.0
-    cover = t >= 27.4
-    im = compose12(zoom=cam_at(t), t=t, glow=0.0, mood='heijou', eve_kw=kwE, adamo_kw=kwA, cover=cover)
+    im = compose12(zoom=cam_at(t), t=t, glow=0.0, mood='heijou', eve_kw=kwE, adamo_kw=kwA)
     im = im.convert('RGBA')
     ma, me = LAST
     _, T = zoom_to(Image.new('RGBA', (8, 8)), *cam_at(t)); ma, me = T(ma), T(me)
