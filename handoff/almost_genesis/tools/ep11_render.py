@@ -88,7 +88,8 @@ EYE = Image.open(os.path.join(PARTS, 'guard_eye_head.png')).convert('RGBA')
 SPIKE = Image.open(os.path.join(PARTS, 'guard_spike_ball.png')).convert('RGBA').transpose(Image.FLIP_TOP_BOTTOM)  # まろさん「トゲトゲを上下反転」
 EYE_AT = (0.0, 0.16, 0.30)   # 目玉：門の真ん中。門が大きく上が画面の外なので、門の内がわから鉄の棒ごしに見る（ずれ、下のはしの高さ、高さ。門の高さの割合）
 SPIKE_SWING = [None]         # トゲトゲの振り子の角度（度、0＝真下）。None なら画面の外（いない）
-SPIKE_PIVOT, SPIKE_LEN, SPIKE_H = (0.0, -0.85), 1.20, 0.39      # 振り子の支点（門の上のはしから）、長さ、玉の高さ（門の高さの割合）。ひもは見せない（まろさん「振り子はひもがいらない」）。玉は1.5倍（まろさん「いってんごばい」）
+SPIKE_PIVOT, SPIKE_LEN, SPIKE_H = (0.0, -0.85), 1.20, 0.70
+SPIKE_CUT = 1/3   # 真上を通るとき、玉の上 1/3 は画面の外（まろさん「さんぶんのにぐらいしかみえないくらいでかい」）      # 振り子の支点（門の上のはしから）、長さ、玉の高さ（門の高さの割合）。ひもは見せない（まろさん「振り子はひもがいらない」）。玉は1.5倍（まろさん「いってんごばい」）
 def put_eye(im):
     gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
     dx, fy, h = EYE_AT; hh = int(gh * h); ww = int(EYE.width * hh / EYE.height)
@@ -100,6 +101,7 @@ def put_spike(im):
     gh = FH * GATE_H; gx = FW * TREE_X; gtop = FH * TREE_FEET - gh
     px, py = gx + SPIKE_PIVOT[0] * gh, gtop + SPIKE_PIVOT[1] * gh
     hh = int(gh * SPIKE_H); ww = int(SPIKE.width * hh / SPIKE.height); b = SPIKE.resize((ww, hh), Image.LANCZOS)
+    py = gtop - 0.04 * gh + hh * (0.5 - SPIKE_CUT) - SPIKE_LEN * gh  # 真下にきたとき、上 1/3 が画面（ZOOM_OUT の上はし≒門の上はし）の外
     sp = SPIKE_SPEED[0]
     for k in range(4, -1, -1):                                       # 残像（うすい）→ 本体
         a = math.radians(SPIKE_SWING[0] - sp * k * 4.0)
