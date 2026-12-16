@@ -81,7 +81,7 @@ GUARDS = {n: Image.open(os.path.join(PARTS, f'guard_{n}.png')).convert('RGBA') f
 # まろさん「目玉は土台をカット正面を向いているやつを使用」「トゲトゲは振り子のように時折頭上を素通りする」「ほかのは基本横向き」
 # まろさん「土台がみえてる」「ハサミと歯を斜めに角度つけて」→ 土台を切った絵（parts/guard_*_head.png）を使い、切り口は画面の外へ。ハサミと口はふたりへ向けて斜めに
 #             名前    ずれ   足もと  高さ  うしろ  かたむき（度、ふたりのほうへ下向き）。高さと足もとは、土台を切る前の絵の大きさで
-GUARD_AT = [('gear',  -0.42, 1.50, 0.66, False, 0), ('tube',   0.44, 1.50, 0.66, False, 0),   # 門の左右の下（下半分は画面の外）
+GUARD_AT = [('gear',  -0.42, 1.37, 0.66, False, 0), ('tube',   0.44, 1.37, 0.66, False, 0),   # 門の左右の下（下半分は画面の外）
             ('claw',  -0.40, 0.80, 0.64, False, 28), ('mouth',  0.40, 0.84, 0.66, False, 24)] # その上から、ふたりへ斜めに
 GUARDS_H = {n: Image.open(os.path.join(PARTS, f'guard_{n}_head.png')).convert('RGBA') for n in ('claw', 'mouth', 'gear', 'tube')}
 EYE = Image.open(os.path.join(PARTS, 'guard_eye_head.png')).convert('RGBA')
