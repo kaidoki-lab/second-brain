@@ -60,13 +60,23 @@ def tree_mask():
     if _TREE[0] is None:
         c = Image.new('RGBA', (FW, FH)); put_tree(c, 1.0); _TREE[0] = np.array(c)[..., 3] > 40
     return _TREE[0]
-def put_snake_peek(lay, t, half=False, **kw):
-    """蛇を別の板に描き、木に重なるところは消す（胴体が木のうしろ）。頭のまわりだけは木の前に残す。half：頭も木のうしろ（はしから半分のぞく）"""
+HIDE_D = 0.07                # かくれるとき、頭が木の中へ引っこむ長さ（ぶらさがる所は上へ、幹のはしは左へ）
+def put_snake_peek(lay, t, half=False, out=1.0, **kw):
+    """蛇を別の板に描き、木に重なるところは消す（胴体が木のうしろ）。頭のまわりだけは木の前に残す。half：頭も木のうしろ（はしから半分のぞく）
+    out：0＝木の中にかくれている、1＝出ている（動画でニュッと出し入れする）"""
+    if out < 0.999:
+        u = 1 - out; d = HIDE_D * u
+        hx, hy = kw['head']; pts = list(kw['pts'])
+        if half: kw = dict(kw, head=(hx - d, hy)); pts[0] = (pts[0][0] - d * FW, pts[0][1])
+        else: kw = dict(kw, head=(hx, hy - d)); pts[0] = (pts[0][0], pts[0][1] - d * FH); pts[1] = (pts[1][0], pts[1][1] - d * FH * 0.5)
+        kw['pts'] = pts
     S = Image.new('RGBA', lay.size); r = put_snake(S, t=t, **kw)
-    (mx, my), top = r; cx, cy = mx, (my + top) / 2; R = FW * 0.085 * SNAKE_K / 0.62
+    (mx, my), top = r; cx, cy = mx, (my + top) / 2; R = FW * 0.085 * SNAKE_K / 0.62 * min(1.0, out * 1.3)
     yy, xx = np.ogrid[:lay.size[1], :lay.size[0]]
     keep = ~tree_mask() if half else (~tree_mask() | ((xx - cx) ** 2 + (yy - cy) ** 2 < R * R))   # 木に重なるところは消す（頭のまわりは残す）
-    a = np.array(S); a[..., 3] = np.where(keep, a[..., 3], 0); lay.alpha_composite(Image.fromarray(a))
+    a = np.array(S); a[..., 3] = np.where(keep, a[..., 3], 0)
+    if out < 0.35: a[..., 3] = (a[..., 3] * max(0.0, out / 0.35)).astype(np.uint8)   # かくれきる直前はうすく消す（木のすきまから見えないように）
+    lay.alpha_composite(Image.fromarray(a))
     return r
 _props9_ep9 = props9
 def props9(snake_kw=None, t=0.0, leaf=((0.80, 0.92), 80, 1.6)):
