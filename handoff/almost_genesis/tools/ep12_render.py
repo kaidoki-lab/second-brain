@@ -106,14 +106,14 @@ def compose12(**kw):
         world_bg_para, far_trees, grass, sprouts, put_tree, props9, TREE_WIDE_DX = saved
 
 
-# ---- コートを開ける（9）：コートを左右に分けて、外へずらす ----
-COAT_OPEN = [0.0]
+# ---- コートをぬぐ（9）：まろさん「アダモのコート完全にぬげていいや」→ コートは足もとにばさっと落ちている ----
+COAT_OPEN = [0.0]            # 1：ぬいだ（アダモは coat=False で描き、コートは足もとの地面に）
 def put_coat_a(lay, ma):
-    x0, y0, c = coat_a_box(ma); u = COAT_OPEN[0]
-    if u <= 0: lay.alpha_composite(c, (x0, y0)); return
-    w = c.width; L = c.crop((0, 0, w // 2, c.height)); R = c.crop((w // 2, 0, w, c.height)); sh = int(w * 0.30 * u)
-    L = L.rotate(-12 * u, expand=True, resample=Image.BICUBIC, center=(0, 0)); R = R.rotate(12 * u, expand=True, resample=Image.BICUBIC)
-    lay.alpha_composite(L, (x0 - sh, y0)); lay.alpha_composite(R, (x0 + w // 2 + sh - (R.width - (w - w // 2)), y0))
+    x0, y0, c = coat_a_box(ma)
+    if COAT_OPEN[0] <= 0: lay.alpha_composite(c, (x0, y0)); return
+    k = COAT_SC[0]; w = int(c.width * 1.05); h = int(c.height * 0.38)                  # ぺしゃんこにつぶして、横にたおす
+    f = c.resize((w, h), Image.LANCZOS).rotate(4, expand=True, resample=Image.BICUBIC)
+    lay.alpha_composite(f, (int(ma[0][0] - FW * 0.16 * k - f.width / 2), int(FH * TREE_FEET - f.height * 0.8)))
 
 # ---- 12話目の静止画 ----
 ZR = (2.1, 0.55, 0.76)                 # 岩かげ（11話目の門の前と同じ寄り）
@@ -135,8 +135,8 @@ BEATS12 = [
   ('6 だめ！', {}, dict(zoom=ZR, eve_kw=E('ikari', blush=1.0, rot=-6), adamo_kw=A('odoroki', dx=-0.02, rot=-10), etext='だめ！', **G12)),
   ('7 なんで？', {}, dict(zoom=ZR, eve_kw=E('ikari', blush=1.0, tilt=-12), adamo_kw=A('konwaku'), atext='なんで？', **G12)),
   ('8 ……なんでも', {}, dict(zoom=ZH, eve_kw=E('akire', blush=1.0, tilt=-14), adamo_kw=A('futsu'), etext='……なんでも', **G12)),
-  ('9 ぼくは、いいよ', dict(COAT_OPEN=1.0), dict(zoom=ZR, eve_kw=E('odoroki', blush=0.6), adamo_kw=A('oowarai'), atext='ぼくは、いいよ', **G12)),
-  ('10 見せなくていい！', dict(COAT_OPEN=1.0), dict(zoom=ZR, eve_kw=E('odoroki', blush=1.0), adamo_kw=A('futsu'), cover=True, etext='見せなくていい！', **G12)),
+  ('9 ぼくは、いいよ', dict(COAT_OPEN=1.0), dict(zoom=ZR, eve_kw=E('odoroki', blush=0.6), adamo_kw=A('oowarai', coat=False), atext='ぼくは、いいよ', **G12)),
+  ('10 見せなくていい！', dict(COAT_OPEN=1.0), dict(zoom=ZR, eve_kw=E('odoroki', blush=1.0), adamo_kw=A('futsu', coat=False), cover=True, etext='見せなくていい！', **G12)),
 ]
 def set12(ROCK=True, NOTES=0.0, COAT_OPEN=0.0):
     ROCK_ON[0] = ROCK; globals()['NOTES'][0] = NOTES; globals()['COAT_OPEN'][0] = COAT_OPEN
