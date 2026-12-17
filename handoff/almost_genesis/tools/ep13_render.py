@@ -1,0 +1,136 @@
+"""13話目「つくりかた」の絵（荒れ地。岩なし）。12話目の ep12_render.py をそのまま使う。
+使い方: python ep13_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
+  アダモが土の人形（parts/prop_mud_doll*.png）をつくり、息をふきかける → 頭がぽろっ。イヴルは花の種をうめる。
+  最後に、イヴルの頭の右の髪に小さなつぼみ（parts/prop_bud_eve.png）がふたつ、ぽん、ぽん（2026-12-17 まろさん「C」）
+"""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+_src = open(os.path.join(HERE, 'ep12_render.py'), encoding='utf-8').read()
+exec(_src[:_src.rindex("\nif __name__ == '__main__':")])
+ROCK_ON[0] = False
+
+# ---- つぼみふたつ（イヴルの頭の右の髪。口からの位置、はば、角度：イヴルの絵の座標）----
+BUD = Image.open(os.path.join(PARTS, 'prop_bud_eve.png')).convert('RGBA')
+BUD_AT = [(70, -290, 46, 12), (120, -250, 38, 30)]
+_eve_nobud = eve
+def eve(parts, buds=(0.0, 0.0), **kw):
+    """buds：つぼみふたつの出かた（0＝なし、1＝出た。1より大きいとふくらむ）"""
+    im, an = _eve_nobud(parts, **kw)
+    a = math.radians(kw.get('tilt', 0)); mx, my = an['mouth']
+    for (dx, dy, w, rot), b in zip(BUD_AT, buds):
+        if b <= 0.01: continue
+        x = mx + dx * math.cos(a) + dy * math.sin(a); y = my - dx * math.sin(a) + dy * math.cos(a)
+        ww = max(2, int(w * b)); f = BUD.resize((ww, max(2, int(BUD.height * ww / BUD.width))), Image.LANCZOS)
+        f = f.rotate(rot + kw.get('tilt', 0), expand=True, resample=Image.BICUBIC)
+        im.alpha_composite(f, (int(x - f.width / 2), int(y - f.height * 0.85)))
+    return im, an
+
+# ---- 土の人形、種、息 ----
+DOLL = Image.open(os.path.join(PARTS, 'prop_mud_doll.png')).convert('RGBA')
+DOLL_B = Image.open(os.path.join(PARTS, 'prop_mud_doll_body.png')).convert('RGBA')
+DOLL_H = Image.open(os.path.join(PARTS, 'prop_mud_doll_head.png')).convert('RGBA')
+DOLL_HBOX = (160, 0)              # 頭の切り抜きの、もとの絵での左上
+GROUND13 = 0.950                    # 人形と種を置く地面の高さ（画面の割合）
+DOLL_SZ = 0.062                   # 人形の高さ（画面の割合）
+# made：0＝土のかたまり、1＝人形。head：0＝のっている、1＝ぽろっと落ちた。clump：こねている土の山
+D13 = dict(doll=None, made=0.0, head=0.0, seed=0.0, puff=0.0, x=0.505)
+def put_doll(lay, t=0.0):
+    if D13['doll'] is None: return
+    x = FW * D13['x']; y = FH * GROUND13; h = FH * DOLL_SZ; k = h / DOLL.height
+    d = ImageDraw.Draw(lay)
+    d.ellipse((x - h * 0.55, y - h * 0.10, x + h * 0.55, y + h * 0.08), fill=(110, 72, 42, 90))          # 地面の土のあと
+    if D13['made'] < 1.0:                                                               # こねている土の山
+        m = 1 - D13['made']; r = h * 0.45
+        d.ellipse((x - r * 1.3, y - r * 1.2 * m - r * 0.2, x + r * 1.3, y + r * 0.15), fill=(160, 104, 60, int(255 * m)), outline=(110, 66, 36, int(255 * m)), width=max(1, int(FW * 0.003)))
+    if D13['made'] <= 0: return
+    a = D13['made']
+    def paste(img, ox, oy, rot=0.0):
+        im = img.resize((max(2, int(img.width * k)), max(2, int(img.height * k))), Image.LANCZOS)
+        if rot: im = im.rotate(rot, expand=True, resample=Image.BICUBIC)
+        if a < 1: arr = np.array(im); arr[..., 3] = (arr[..., 3] * a).astype(np.uint8); im = Image.fromarray(arr)
+        lay.alpha_composite(im, (int(ox - im.width / 2), int(oy - im.height / 2)))
+    bx, by = x, y - h / 2
+    if D13['head'] <= 0: paste(DOLL, bx, by); return
+    paste(DOLL_B, bx, by)
+    u = min(1.0, D13['head']); hw, hh = DOLL_H.width * k, DOLL_H.height * k
+    hx0 = x - DOLL.width * k / 2 + DOLL_HBOX[0] * k + hw / 2; hy0 = y - h + hh / 2
+    fall = u * u                                                                      # ころっと横へ落ちる
+    paste(DOLL_H, hx0 + h * 0.55 * u, hy0 + (y - hh * 0.45 - hy0) * fall, -100 * u)
+
+def put_seed(lay):
+    if D13['seed'] <= 0: return
+    x = FW * (D13['x'] + 0.075); y = FH * GROUND13; s = FW * 0.006; d = ImageDraw.Draw(lay)
+    if D13['seed'] < 1:                                                                # 種（つぶ）を見せる
+        d.ellipse((x - s, y - s * 2.4, x + s, y - s * 0.6), fill=(120, 80, 40, 255), outline=(80, 50, 24, 255), width=max(1, int(s * 0.25)))
+    else:                                                                              # うめたあとの小さな土の山
+        d.ellipse((x - s * 2.6, y - s * 1.3, x + s * 2.6, y + s * 0.5), fill=(150, 100, 58, 255), outline=(108, 70, 38, 255), width=max(1, int(s * 0.2)))
+
+def put_puff(lay, ma, t=0.0):
+    """ふーっ：アダモの口から人形へ、白い息の線"""
+    if D13['puff'] <= 0: return
+    (mx, my), _ = ma; tx, ty = FW * D13['x'], FH * (GROUND13 - DOLL_SZ * 0.8)
+    for i in range(3):
+        pts = []
+        for j in range(12):
+            u = j / 11; x = mx + (tx - mx) * u; y = my + (ty - my) * u + FH * 0.005 * (i - 1) + FH * 0.003 * math.sin(u * 9 + t * 10 + i)
+            pts.append((x, y))
+        L = Image.new('RGBA', lay.size); ImageDraw.Draw(L).line(pts, fill=(255, 255, 255, int(235 * D13['puff'])), width=max(2, int(FW * 0.004)), joint='curve')
+        lay.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.002)))
+
+_C12 = compose12
+def compose13(**kw):
+    """荒れ地。人形、種、息を、ふたりの前（地面）に描く"""
+    global props9
+    p9 = props9; t = kw.get('t', 0.0)
+    def _p(s=None, tt=0.0, leaf=None):
+        f = p9(s, tt, leaf)
+        def g(lay, ma, me):
+            f(lay, ma, me); put_seed(lay); put_doll(lay, tt); put_puff(lay, ma, tt)
+        return g
+    props9 = _p
+    try:
+        return _C12(**kw)
+    finally:
+        props9 = p9
+
+# ---- 13話目の静止画 ----
+Z13 = (2.6, 0.49, 0.80)                 # ふたりと、足もとの人形
+Z13H = (4.0, 0.55, 0.77)                # 顔に寄る
+Z13S = (2.0, 0.49, 0.76)                # 空を見る（少し引き）
+CROUCH = dict(legR=(40, -80, 30), legL=(40, -80, 30))           # しゃがむ（アダモ）
+CROUCH_E = dict(legR=(50, -100, 40), legL=(50, -100, 40))       # しゃがむ（イヴル）
+SIT_A = dict(dy=0.07, legR=(40, -80, 30), legL=(40, -80, 30))  # 座りこむ
+SIT_E = dict(dy=0.09, legR=(50, -100, 40), legL=(50, -100, 40))
+KNEAD = (-30, 40, 0)                                             # 土をこねる手（アダモ、コートの前から）
+G13 = dict(t=1.0, glow=0.0, mood='heijou')
+BEATS13 = [
+  ('1 なにしてるの？', dict(doll=0, made=0.0), dict(zoom=Z13, eve_kw=E('futsu'), adamo_kw=A('futsu', dy=0.05, arm_out=KNEAD, **CROUCH), etext='……なにしてるの？', **G13)),
+  ('2 なかまを、つくる', dict(doll=0, made=0.6), dict(zoom=Z13, eve_kw=E('akire'), adamo_kw=A('oowarai', dy=0.05, **CROUCH), atext='なかまを、つくる', **G13)),
+  ('3 それ、うごくの？', dict(doll=0, made=1.0), dict(zoom=Z13, eve_kw=E('akire', tilt=8), adamo_kw=A('oowarai', dy=0.05, **CROUCH), etext='……それ、うごくの？', **G13)),
+  ('4a ふーっ', dict(doll=0, made=1.0, puff=1.0), dict(zoom=Z13, eve_kw=E('futsu'), adamo_kw=A('futsu', dy=0.05, rot=10, **CROUCH), **G13)),
+  ('4b うごかない', dict(doll=0, made=1.0, head=1.0), dict(zoom=Z13, eve_kw=E('odoroki'), adamo_kw=A('konwaku', dy=0.05, **CROUCH), atext='……うごかない', **G13)),
+  ('5 はえない', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('akire', dy=0.06, **CROUCH_E), adamo_kw=A('konwaku', dy=0.05, **CROUCH), etext='……はえない', **G13)),
+  ('6 どうやったんだろう', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('futsu', **SIT_E), adamo_kw=A('konwaku', **SIT_A), atext='ゴッドンは、どうやったんだろう', **G13)),
+  ('7 しらないって', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13S, eve_kw=E('uttori', tilt=-10, **SIT_E), adamo_kw=A('futsu', rot=-6, **SIT_A), etext='……しらないって、言ってた', **G13)),
+  ('8 つぼみ ぽん、ぽん', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13H, eve_kw=E('uttori', tilt=-10, buds=(1.0, 1.0), **SIT_E), adamo_kw=A('futsu', rot=-6, **SIT_A), **G13)),
+]
+def set13(doll=None, made=0.0, head=0.0, seed=0.0, puff=0.0):
+    D13.update(doll=doll, made=made, head=head, seed=seed, puff=puff)
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    only = [a for a in sys.argv if a.startswith('--only=')]
+    sel = [int(x) for x in only[0][7:].split(',')] if only else None
+    shots = []
+    for k, (name, g, kw) in enumerate(BEATS13):
+        if sel is not None and k not in sel: continue
+        set13(**g)
+        im = compose13(**kw).convert('RGB'); im.save(os.path.join(OUT, f'beat_{k:02d}.png')); shots.append((name, im)); print(name, flush=True)
+    set13()
+    cols = 5; tw, th = FW // 4, FH // 4; rows = (len(shots) + cols - 1) // cols
+    sheet = Image.new('RGB', (cols * tw + (cols + 1) * 10, rows * (th + 40) + 10), (40, 40, 46))
+    f = ImageFont.truetype(FONT, 22); d = ImageDraw.Draw(sheet)
+    for k, (name, im) in enumerate(shots):
+        x = 10 + (k % cols) * (tw + 10); y = 10 + (k // cols) * (th + 40)
+        d.text((x, y), name, fill=(235, 235, 235), font=f); sheet.paste(im.resize((tw, th)), (x, y + 32))
+    sheet.save(os.path.join(OUT, 'ep13_sheet.png')); print('ok')
