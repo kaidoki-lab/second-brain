@@ -30,8 +30,8 @@ GT = {}
 MADE = (5.0, 5.9)     # 土の山 → 人形
 PUFF = (10.0, 11.8)   # ふーっ
 HEAD_T = 12.3         # 頭がころっ
-CROUCH_T = (15.0, 19.0)  # イヴルがしゃがんで種をうめる
-SEED = (15.6, 16.8)   # 種を見せる → うめる
+CROUCH_T = (15.0, 99)  # イヴルがしゃがんで種をうめる
+SEED = (15.8, 16.9)   # 種を見せる → うめる
 SIT_T = 19.2          # ふたりが座りこむ
 LOOK_T = 23.4         # 空を見る
 BUD_T = (29.0, 29.7)  # つぼみ ぽん、ぽん
@@ -49,7 +49,7 @@ def key(points, t):
 
 FADE_IN = 0.6
 MOODLINE = [(0, 'heijou')]
-CAM = [(0, Z13), (22.6, Z13), (23.4, Z13S), (27.2, Z13S), (28.2, Z13H), (99, Z13H)]
+CAM = [(0, Z13), (15.4, Z13), (15.9, Z13G), (17.2, Z13G), (17.7, Z13), (22.6, Z13), (23.4, Z13S), (27.2, Z13S), (28.2, Z13H), (99, Z13H)]
 def cam_at(t):
     for (t0, a), (t1, b) in zip(CAM, CAM[1:]):
         if t0 <= t <= t1:
@@ -95,11 +95,9 @@ def adamo_state(t):
     kw['sx'] *= 1 + 0.04 * talk; kw['sy'] *= (1 - 0.06 * talk) * (1 + 0.012 * math.sin(t * 3.1))
     kw['dy'] += -0.012 * talk * abs(math.sin(t * 18)); kw['rot'] = 2.0 * math.sin(t * 1.3)
     kw.update(expr='futsu', coat=True, **A1)
-    sit = win(t, SIT_T, 99, 0.5)
-    kw['dy'] += 0.05 * (1 - sit) + SIT_A['dy'] * sit; kw.update(legs(1.0, CROUCH))
     if t < MADE[1]:                                                                  # こねこね
         kw['arm_out'] = (KNEAD[0] + 10 * math.sin(t * 9), KNEAD[1] + 12 * math.sin(t * 9 + 1), 0)
-        kw['dy'] += 0.004 * abs(math.sin(t * 9))
+        kw['dy'] += 0.004 * abs(math.sin(t * 9)); kw['rot'] += 6
     if 3.2 <= t < 10.0: kw['expr'] = 'oowarai'
     w = win(t, PUFF[0], PUFF[1], 0.3)                                                 # ふーっ（前へかがむ）
     kw['rot'] += 10 * w; kw['sx'] *= 1 + 0.05 * w * (1 if t < PUFF[0] + 0.5 else 0)
@@ -121,7 +119,7 @@ def eve_state(t):
     if 6.4 <= t < 9.6: kw['tilt'] = 8
     if HEAD_T <= t < HEAD_T + 1.2: kw['expr'] = 'odoroki'
     cr = win(t, CROUCH_T[0], CROUCH_T[1], 0.4); sit = win(t, SIT_T, 99, 0.5)
-    k = max(cr, sit); kw.update(legs(k, CROUCH_E)); kw['dy'] += 0.06 * cr * (1 - sit) + SIT_E['dy'] * sit
+    k = max(cr, sit); kw.update({x: tuple(a * cr * (1 - sit) + b * sit for a, b in zip(CROUCH_E[x], SIT_E[x])) for x in ('legR', 'legL')})
     if cr > 0.5 and t < SEED[1]: kw['armR'] = (-40, -10, 0)                         # 種をもつ手
     if 16.8 <= t < 20.0: kw['expr'] = 'akire'
     w = win(t, LOOK_T, 99, 0.5)
@@ -133,7 +131,7 @@ def eve_state(t):
 def doll_state(t):
     made = key([(MADE[0], 0.0), (MADE[1], 1.0)], t)
     head = key([(HEAD_T, 0.0), (HEAD_T + 0.5, 1.0)], t)
-    seed = 0.0 if t < SEED[0] else (0.5 if t < SEED[1] else 1.0)
+    seed = 0.0 if t < SEED[0] else (min(0.5, (t - SEED[0]) / 0.5 * 0.5 + 0.01) if t < SEED[1] else 1.0)
     puff = win(t, PUFF[0] + 0.3, PUFF[1], 0.25)
     return dict(doll=0, made=made, head=head, seed=seed, puff=puff)
 

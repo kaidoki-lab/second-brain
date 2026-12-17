@@ -24,9 +24,23 @@ def put_home(im, grow=1.0, sway=0.0):
 BUD = Image.open(os.path.join(PARTS, 'prop_bud_eve.png')).convert('RGBA')
 BUD_AT = [(70, -290, 46, 12), (120, -250, 38, 30)]
 _eve_nobud = eve
+_MT = [None]
+_put_eve13 = put_eve
+def put_eve(im, **kw):
+    """しゃがんだとき、フキダシが本当の頭の上に出るように top をなおす"""
+    mouth, top = _put_eve13(im, **kw)
+    if _MT[0] is not None and not kw.get('lie'): top = mouth[1] - _MT[0] * EVE_PX * kw.get('sy', 1.0)
+    return mouth, top
 def eve(parts, buds=(0.0, 0.0), **kw):
     """buds：つぼみふたつの出かた（0＝なし、1＝出た。1より大きいとふくらむ）"""
     im, an = _eve_nobud(parts, **kw)
+    if any(any(v) for v in (kw.get('legR', (0, 0, 0)), kw.get('legL', (0, 0, 0)))):
+        # しゃがむと絵の高さがへって、そのぶん大きく描かれてしまう（put_eve は頭から足までの高さで大きさを決める）
+        # → 立ったときの高さを top にして、大きさは立ったときのまま、足は地面のまま（2026-12-17 まろさん「足を交差してしゃがむのはおかしい」）
+        k0 = {x: v for x, v in kw.items() if x not in ('legR', 'legL')}; _, a0 = _eve_nobud(parts, **k0)
+        span = a0['feet'] - a0['top']; _MT[0] = (an['mouth'][1] - an['top']) / span    # フキダシ用：口から本当の頭のてっぺんまで
+        an = dict(an, top=an['feet'] - span)
+    else: _MT[0] = None
     a = math.radians(kw.get('tilt', 0)); mx, my = an['mouth']
     for (dx, dy, w, rot), b in zip(BUD_AT, buds):
         if b <= 0.01: continue
@@ -70,9 +84,14 @@ def put_doll(lay, t=0.0):
 
 def put_seed(lay):
     if D13['seed'] <= 0: return
-    x = FW * (D13['x'] + 0.075); y = FH * GROUND13; s = FW * 0.006; d = ImageDraw.Draw(lay)
+    x = FW * (D13['x'] + 0.105); y = FH * GROUND13; s = FW * 0.015; d = ImageDraw.Draw(lay)
     if D13['seed'] < 1:                                                                # 種（つぶ）を見せる
-        d.ellipse((x - s, y - s * 2.4, x + s, y - s * 0.6), fill=(120, 80, 40, 255), outline=(80, 50, 24, 255), width=max(1, int(s * 0.25)))
+        u = min(1.0, D13['seed'] * 2)                                                    # 上から地面へぽとっ（0.5 で地面）
+        yy = y - FH * 0.05 * (1 - u)
+        g = Image.new('RGBA', lay.size); ImageDraw.Draw(g).ellipse((x - s * 3, yy - s * 4, x + s * 3, yy + s * 1.5), fill=(255, 245, 200, 150))
+        lay.alpha_composite(g.filter(ImageFilter.GaussianBlur(s * 1.2)))                 # 種のまわりを少し光らせて、目立たせる
+        d.ellipse((x - s, yy - s * 2.6, x + s, yy - s * 0.2), fill=(150, 98, 46, 255), outline=(80, 50, 24, 255), width=max(1, int(s * 0.25)))
+        d.ellipse((x - s * 0.5, yy - s * 2.2, x - s * 0.05, yy - s * 1.5), fill=(230, 190, 130, 255))
     else:                                                                              # うめたあとの小さな土の山
         d.ellipse((x - s * 2.6, y - s * 1.3, x + s * 2.6, y + s * 0.5), fill=(150, 100, 58, 255), outline=(108, 70, 38, 255), width=max(1, int(s * 0.2)))
 
@@ -96,7 +115,7 @@ def compose13(**kw):
     def _p(s=None, tt=0.0, leaf=None):
         f = p9(s, tt, leaf)
         def g(lay, ma, me):
-            f(lay, ma, me); put_seed(lay); put_doll(lay, tt); put_puff(lay, ma, tt)
+            f(lay, ma, me); put_doll(lay, tt); put_seed(lay); put_puff(lay, ma, tt)
         return g
     props9 = _p
     try:
@@ -108,20 +127,24 @@ def compose13(**kw):
 # ---- 13話目の静止画 ----
 Z13 = (2.6, 0.49, 0.80)                 # ふたりと、足もとの人形
 Z13H = (4.0, 0.55, 0.77)                # 顔に寄る
-Z13S = (2.0, 0.49, 0.76)                # 空を見る（少し引き）
-CROUCH = dict(legR=(40, -80, 30), legL=(40, -80, 30))           # しゃがむ（アダモ）
-CROUCH_E = dict(legR=(50, -100, 40), legL=(50, -100, 40))       # しゃがむ（イヴル）
-SIT_A = dict(dy=0.07, legR=(40, -80, 30), legL=(40, -80, 30))  # 座りこむ
-SIT_E = dict(dy=0.09, legR=(50, -100, 40), legL=(50, -100, 40))
+Z13S = (2.0, 0.49, 0.76)
+Z13G = (3.6, 0.56, 0.86)                # 種に寄る（2026-12-17 まろさん「種がわからない」）                # 空を見る（少し引き）
+# しゃがむ：ひざを外へ開いて、すねはまっすぐ下（足は交差させない。2026-12-17 まろさん「足を交差してしゃがむのはおかしい」）
+# アダモはしゃがまない・座らない（2026-12-17 まろさん「あだもはしゃがまなくてもいいよ」）
+CROUCH = dict()
+CROUCH_E = dict(legR=(-30, 120, -90), legL=(-30, 120, -90))     # しゃがむ（イヴル。まろさん「-30 120 -90がいいな」）
+SIT_A = dict(dy=0.0)
+SIT_E = dict(dy=0.0, legR=(-30, 120, -90), legL=(-30, 120, -90))  # 座りこむ（しゃがむと同じ形）
 KNEAD = (-30, 40, 0)                                             # 土をこねる手（アダモ、コートの前から）
 G13 = dict(t=1.0, glow=0.0, mood='heijou')
 BEATS13 = [
-  ('1 なにしてるの？', dict(doll=0, made=0.0), dict(zoom=Z13, eve_kw=E('futsu'), adamo_kw=A('futsu', dy=0.05, arm_out=KNEAD, **CROUCH), etext='……なにしてるの？', **G13)),
-  ('2 なかまを、つくる', dict(doll=0, made=0.6), dict(zoom=Z13, eve_kw=E('akire'), adamo_kw=A('oowarai', dy=0.05, **CROUCH), atext='なかまを、つくる', **G13)),
-  ('3 それ、うごくの？', dict(doll=0, made=1.0), dict(zoom=Z13, eve_kw=E('akire', tilt=8), adamo_kw=A('oowarai', dy=0.05, **CROUCH), etext='……それ、うごくの？', **G13)),
-  ('4a ふーっ', dict(doll=0, made=1.0, puff=1.0), dict(zoom=Z13, eve_kw=E('futsu'), adamo_kw=A('futsu', dy=0.05, rot=10, **CROUCH), **G13)),
-  ('4b うごかない', dict(doll=0, made=1.0, head=1.0), dict(zoom=Z13, eve_kw=E('odoroki'), adamo_kw=A('konwaku', dy=0.05, **CROUCH), atext='……うごかない', **G13)),
-  ('5 はえない', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('akire', dy=0.06, **CROUCH_E), adamo_kw=A('konwaku', dy=0.05, **CROUCH), etext='……はえない', **G13)),
+  ('1 なにしてるの？', dict(doll=0, made=0.0), dict(zoom=Z13, eve_kw=E('futsu'), adamo_kw=A('futsu', arm_out=KNEAD, **CROUCH), etext='……なにしてるの？', **G13)),
+  ('2 なかまを、つくる', dict(doll=0, made=0.6), dict(zoom=Z13, eve_kw=E('akire'), adamo_kw=A('oowarai', **CROUCH), atext='なかまを、つくる', **G13)),
+  ('3 それ、うごくの？', dict(doll=0, made=1.0), dict(zoom=Z13, eve_kw=E('akire', tilt=8), adamo_kw=A('oowarai', **CROUCH), etext='……それ、うごくの？', **G13)),
+  ('4a ふーっ', dict(doll=0, made=1.0, puff=1.0), dict(zoom=Z13, eve_kw=E('futsu'), adamo_kw=A('futsu', rot=10, **CROUCH), **G13)),
+  ('4b うごかない', dict(doll=0, made=1.0, head=1.0), dict(zoom=Z13, eve_kw=E('odoroki'), adamo_kw=A('konwaku', **CROUCH), atext='……うごかない', **G13)),
+  ('5a 種をうめる', dict(doll=0, made=1.0, head=1.0, seed=0.5), dict(zoom=Z13G, eve_kw=E('futsu', **CROUCH_E), adamo_kw=A('konwaku', **CROUCH), **G13)),
+  ('5b はえない', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('akire', **CROUCH_E), adamo_kw=A('konwaku', **CROUCH), etext='……はえない', **G13)),
   ('6 どうやったんだろう', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('futsu', **SIT_E), adamo_kw=A('konwaku', **SIT_A), atext='ゴッドンは、どうやったんだろう', **G13)),
   ('7 しらないって', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13S, eve_kw=E('uttori', tilt=-10, **SIT_E), adamo_kw=A('futsu', rot=-6, **SIT_A), etext='……しらないって、言ってた', **G13)),
   ('8 つぼみ ぽん、ぽん', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13H, eve_kw=E('uttori', tilt=-10, buds=(1.0, 1.0), **SIT_E), adamo_kw=A('futsu', rot=-6, **SIT_A), **G13)),
