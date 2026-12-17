@@ -83,6 +83,15 @@ def eve(parts, expr='futsu', armR=(-6, 4, 0), armL=(-6, 4, 0), hand='hand_open',
     big = big.rotate(tilt, resample=Image.BICUBIC, center=(D / 2, D / 2)); can.alpha_composite(big, (int(nx - D / 2), int(ny - D / 2)))
     if front:
         for big, p in chain([0, 1, h1], J2('shL'), armR, False, K) + chain([0, 1, h2], J2('shR'), [-a for a in armL], True, K): can.alpha_composite(big, p)
+    def hand_at(piv, angs, m, hi):
+        """手の真ん中の位置（12話目以降：手に物を持たせるのに使う）"""
+        t = 0
+        for i, a in zip([0, 1], angs[:2]):
+            t += a; im, (tx, ty), b = rend(i, m, K); r = math.radians(-t); vx, vy = b[0] - tx, b[1] - ty
+            piv = (piv[0] + vx * math.cos(r) - vy * math.sin(r), piv[1] + vx * math.sin(r) + vy * math.cos(r))
+        t += angs[2]; im, (tx, ty), _ = rend(hi, m, K); r = math.radians(-t); vx, vy = im.width / 2 - tx, im.height / 2 - ty
+        return (piv[0] + vx * math.cos(r) - vy * math.sin(r), piv[1] + vx * math.sin(r) + vy * math.cos(r))
+    hR = hand_at(J2('shL'), armR, False, h1); hL = hand_at(J2('shR'), [-a for a in armL], True, h2)
     bb = can.getbbox()
     mouth = (nx + (FACE_C[0] - 440) * HS, ny + (FACE_C[1] + FACE_R * 0.45 - 575) * HS)
-    return can, {'mouth': mouth, 'top': bb[1], 'feet': bb[3], 'cx': nx}
+    return can, {'mouth': mouth, 'top': bb[1], 'feet': bb[3], 'cx': nx, 'handR': hR, 'handL': hL}

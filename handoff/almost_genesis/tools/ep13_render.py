@@ -25,10 +25,15 @@ BUD = Image.open(os.path.join(PARTS, 'prop_bud_eve.png')).convert('RGBA')
 BUD_AT = [(70, -290, 46, 12), (120, -250, 38, 30)]
 _eve_nobud = eve
 _MT = [None]
+_HR = [None]; HANDPOS = [None]          # イヴルの手（種を持たせる）
 _put_eve13 = put_eve
 def put_eve(im, **kw):
     """しゃがんだとき、フキダシが本当の頭の上に出るように top をなおす"""
     mouth, top = _put_eve13(im, **kw)
+    if _HR[0] is not None and not kw.get('lie'):                                      # 画面の上での右手（画面の左の手）の位置
+        (vx, vy), span = _HR[0]; k = EVE_PX / span; vx *= k * kw.get('sx', 1.0); vy *= k * kw.get('sy', 1.0)
+        r = math.radians(kw.get('rot', 0.0))
+        HANDPOS[0] = (mouth[0] + vx * math.cos(r) + vy * math.sin(r), mouth[1] - vx * math.sin(r) + vy * math.cos(r))
     if _MT[0] is not None and not kw.get('lie'): top = mouth[1] - _MT[0] * EVE_PX * kw.get('sy', 1.0)
     return mouth, top
 def eve(parts, buds=(0.0, 0.0), **kw):
@@ -41,6 +46,7 @@ def eve(parts, buds=(0.0, 0.0), **kw):
         span = a0['feet'] - a0['top']; _MT[0] = (an['mouth'][1] - an['top']) / span    # フキダシ用：口から本当の頭のてっぺんまで
         an = dict(an, top=an['feet'] - span)
     else: _MT[0] = None
+    if 'handR' in an: _HR[0] = ((an['handR'][0] - an['mouth'][0], an['handR'][1] - an['mouth'][1]), an['feet'] - an['top'])
     a = math.radians(kw.get('tilt', 0)); mx, my = an['mouth']
     for (dx, dy, w, rot), b in zip(BUD_AT, buds):
         if b <= 0.01: continue
@@ -58,7 +64,7 @@ DOLL_HBOX = (160, 0)              # 頭の切り抜きの、もとの絵での�
 GROUND13 = 0.950                    # 人形と種を置く地面の高さ（画面の割合）
 DOLL_SZ = 0.062                   # 人形の高さ（画面の割合）
 # made：0＝土のかたまり、1＝人形。head：0＝のっている、1＝ぽろっと落ちた。clump：こねている土の山
-D13 = dict(doll=None, made=0.0, head=0.0, seed=0.0, puff=0.0, x=0.505)
+D13 = dict(doll=None, made=0.0, head=0.0, seed=0.0, puff=0.0, pick=0.0, hold=0, fall=0.0, x=0.505)
 def put_doll(lay, t=0.0):
     if D13['doll'] is None: return
     x = FW * D13['x']; y = FH * GROUND13; h = FH * DOLL_SZ; k = h / DOLL.height
@@ -82,18 +88,33 @@ def put_doll(lay, t=0.0):
     fall = u * u                                                                      # ころっと横へ落ちる
     paste(DOLL_H, hx0 + h * 0.55 * u, hy0 + (y - hh * 0.45 - hy0) * fall, -100 * u)
 
+# 種：イヴルが頭の花からつまむ（きらっ）→ 手に持つ → しゃがんで、手から地面へぽとっ → 土をかけて小さな山
+# （2026-12-17 まろさん「種を取る仕草というか種ってどれ？」→「おねがい」）
+PICK_ARM = (-180, 0, 0)          # 手を頭の花へ（イヴルの右腕＝画面の左の腕）
+HOLD_ARM = (-40, -10, 0)         # 種を持った手を、胸の前に
+SEED_X = 0.585                   # 種をうめる場所（画面の割合）
+def seed_dot(lay, x, y, s, glow=1.0):
+    if glow > 0:
+        g = Image.new('RGBA', lay.size); ImageDraw.Draw(g).ellipse((x - s * 3, y - s * 3, x + s * 3, y + s * 3), fill=(255, 245, 200, int(160 * glow)))
+        lay.alpha_composite(g.filter(ImageFilter.GaussianBlur(s * 1.2)))           # まわりを少し光らせて、目立たせる
+    d = ImageDraw.Draw(lay)
+    d.ellipse((x - s, y - s * 1.2, x + s, y + s * 1.2), fill=(150, 98, 46, 255), outline=(80, 50, 24, 255), width=max(1, int(s * 0.25)))
+    d.ellipse((x - s * 0.5, y - s * 0.8, x - s * 0.05, y - s * 0.1), fill=(230, 190, 130, 255))
+def sparkle(lay, x, y, r, a):
+    L = Image.new('RGBA', lay.size); d = ImageDraw.Draw(L); c = (255, 250, 220, int(255 * a))
+    d.polygon([(x, y - r), (x + r * 0.18, y - r * 0.18), (x + r, y), (x + r * 0.18, y + r * 0.18), (x, y + r), (x - r * 0.18, y + r * 0.18), (x - r, y), (x - r * 0.18, y - r * 0.18)], fill=c)
+    lay.alpha_composite(L.filter(ImageFilter.GaussianBlur(r * 0.04)))
 def put_seed(lay):
-    if D13['seed'] <= 0: return
-    x = FW * (D13['x'] + 0.105); y = FH * GROUND13; s = FW * 0.015; d = ImageDraw.Draw(lay)
-    if D13['seed'] < 1:                                                                # 種（つぶ）を見せる
-        u = min(1.0, D13['seed'] * 2)                                                    # 上から地面へぽとっ（0.5 で地面）
-        yy = y - FH * 0.05 * (1 - u)
-        g = Image.new('RGBA', lay.size); ImageDraw.Draw(g).ellipse((x - s * 3, yy - s * 4, x + s * 3, yy + s * 1.5), fill=(255, 245, 200, 150))
-        lay.alpha_composite(g.filter(ImageFilter.GaussianBlur(s * 1.2)))                 # 種のまわりを少し光らせて、目立たせる
-        d.ellipse((x - s, yy - s * 2.6, x + s, yy - s * 0.2), fill=(150, 98, 46, 255), outline=(80, 50, 24, 255), width=max(1, int(s * 0.25)))
-        d.ellipse((x - s * 0.5, yy - s * 2.2, x - s * 0.05, yy - s * 1.5), fill=(230, 190, 130, 255))
-    else:                                                                              # うめたあとの小さな土の山
-        d.ellipse((x - s * 2.6, y - s * 1.3, x + s * 2.6, y + s * 0.5), fill=(150, 100, 58, 255), outline=(108, 70, 38, 255), width=max(1, int(s * 0.2)))
+    s = FW * 0.012; gx, gy = FW * SEED_X, FH * GROUND13
+    h = HANDPOS[0]
+    if D13['pick'] > 0 and h:                                                        # きらっ（花から種がとれた）
+        a = math.sin(math.pi * min(1.0, D13['pick'])); sparkle(lay, h[0], h[1] - s * 1.5, s * (2 + 3 * a), a)
+    if D13['hold'] and h and D13['fall'] <= 0: seed_dot(lay, h[0], h[1] - s * 0.6, s)
+    elif 0 < D13['fall'] < 1 and h:                                                  # 手から地面へぽとっ
+        u = D13['fall'] ** 2; seed_dot(lay, h[0] + (gx - h[0]) * D13['fall'], h[1] + (gy - s * 1.2 - h[1]) * u, s)
+    elif D13['seed'] >= 1:                                                           # うめたあとの小さな土の山
+        ImageDraw.Draw(lay).ellipse((gx - s * 3, gy - s * 1.5, gx + s * 3, gy + s * 0.6), fill=(150, 100, 58, 255), outline=(108, 70, 38, 255), width=max(1, int(s * 0.2)))
+    elif D13['fall'] >= 1: seed_dot(lay, gx, gy - s * 1.2, s)                        # 地面の上の種
 
 def put_puff(lay, ma, t=0.0):
     """ふーっ：アダモの口から人形へ、白い息の線"""
@@ -128,7 +149,8 @@ def compose13(**kw):
 Z13 = (2.6, 0.49, 0.80)                 # ふたりと、足もとの人形
 Z13H = (4.0, 0.55, 0.77)                # 顔に寄る
 Z13S = (2.0, 0.49, 0.76)
-Z13G = (3.6, 0.56, 0.86)                # 種に寄る（2026-12-17 まろさん「種がわからない」）                # 空を見る（少し引き）
+Z13G = (3.6, 0.56, 0.86)
+Z13F = (3.6, 0.54, 0.70)                # 頭の花から種をとる手に寄る                # 種に寄る（2026-12-17 まろさん「種がわからない」）                # 空を見る（少し引き）
 # しゃがむ：ひざを外へ開いて、すねはまっすぐ下（足は交差させない。2026-12-17 まろさん「足を交差してしゃがむのはおかしい」）
 # アダモはしゃがまない・座らない（2026-12-17 まろさん「あだもはしゃがまなくてもいいよ」）
 CROUCH = dict()
@@ -143,14 +165,16 @@ BEATS13 = [
   ('3 それ、うごくの？', dict(doll=0, made=1.0), dict(zoom=Z13, eve_kw=E('akire', tilt=8), adamo_kw=A('oowarai', **CROUCH), etext='……それ、うごくの？', **G13)),
   ('4a ふーっ', dict(doll=0, made=1.0, puff=1.0), dict(zoom=Z13, eve_kw=E('futsu'), adamo_kw=A('futsu', rot=10, **CROUCH), **G13)),
   ('4b うごかない', dict(doll=0, made=1.0, head=1.0), dict(zoom=Z13, eve_kw=E('odoroki'), adamo_kw=A('konwaku', **CROUCH), atext='……うごかない', **G13)),
-  ('5a 種をうめる', dict(doll=0, made=1.0, head=1.0, seed=0.5), dict(zoom=Z13G, eve_kw=E('futsu', **CROUCH_E), adamo_kw=A('konwaku', **CROUCH), **G13)),
-  ('5b はえない', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('akire', **CROUCH_E), adamo_kw=A('konwaku', **CROUCH), etext='……はえない', **G13)),
+  ('5a 花から種をとる', dict(doll=0, made=1.0, head=1.0, pick=0.5, hold=1), dict(zoom=Z13F, eve_kw=E('futsu', armR=PICK_ARM, front=True), adamo_kw=A('konwaku', **CROUCH), **G13)),
+  ('5b 種を持つ', dict(doll=0, made=1.0, head=1.0, hold=1), dict(zoom=Z13, eve_kw=E('futsu', armR=HOLD_ARM), adamo_kw=A('konwaku', **CROUCH), **G13)),
+  ('5c 種をおとす', dict(doll=0, made=1.0, head=1.0, hold=1, fall=0.6), dict(zoom=Z13G, eve_kw=E('futsu', armR=HOLD_ARM, **CROUCH_E), adamo_kw=A('konwaku', **CROUCH), **G13)),
+  ('5d はえない', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('akire', **CROUCH_E), adamo_kw=A('konwaku', **CROUCH), etext='……はえない', **G13)),
   ('6 どうやったんだろう', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13, eve_kw=E('futsu', **SIT_E), adamo_kw=A('konwaku', **SIT_A), atext='ゴッドンは、どうやったんだろう', **G13)),
   ('7 しらないって', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13S, eve_kw=E('uttori', tilt=-10, **SIT_E), adamo_kw=A('futsu', rot=-6, **SIT_A), etext='……しらないって、言ってた', **G13)),
   ('8 つぼみ ぽん、ぽん', dict(doll=0, made=1.0, head=1.0, seed=1.0), dict(zoom=Z13H, eve_kw=E('uttori', tilt=-10, buds=(1.0, 1.0), **SIT_E), adamo_kw=A('futsu', rot=-6, **SIT_A), **G13)),
 ]
-def set13(doll=None, made=0.0, head=0.0, seed=0.0, puff=0.0):
-    D13.update(doll=doll, made=made, head=head, seed=seed, puff=puff)
+def set13(doll=None, made=0.0, head=0.0, seed=0.0, puff=0.0, pick=0.0, hold=0, fall=0.0):
+    D13.update(doll=doll, made=made, head=head, seed=seed, puff=puff, pick=pick, hold=hold, fall=fall)
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)

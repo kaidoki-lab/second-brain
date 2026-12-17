@@ -19,7 +19,7 @@ FPS = 24
 END = 50.0
 
 # ---- 台本（秒） ----
-VO = {'01': 1.0, '02': 3.4, '03': 6.6, '04': 13.6, '05': 18.0, '06': 20.4, '07': 24.0}
+VO = {'01': 1.0, '02': 3.4, '03': 6.6, '04': 13.6, '05': 18.4, '06': 20.8, '07': 24.6}
 WHO = {'01': 'E', '02': 'A', '03': 'E', '04': 'A', '05': 'E', '06': 'A', '07': 'E'}
 TXT = {'01': '……なにしてるの？', '02': 'なかまを、つくる', '03': '……それ、うごくの？', '04': '……うごかない', '05': '……はえない',
        '06': 'ゴッドンは、どうやったんだろう', '07': '……しらないって、言ってた'}
@@ -30,11 +30,12 @@ GT = {}
 MADE = (5.0, 5.9)     # 土の山 → 人形
 PUFF = (10.0, 11.8)   # ふーっ
 HEAD_T = 12.3         # 頭がころっ
-CROUCH_T = (15.0, 99)  # イヴルがしゃがんで種をうめる
-SEED = (15.8, 16.9)   # 種を見せる → うめる
-SIT_T = 19.2          # ふたりが座りこむ
-LOOK_T = 23.4         # 空を見る
-BUD_T = (29.0, 29.7)  # つぼみ ぽん、ぽん
+PICK = (15.3, 15.7, 16.2, 16.5)   # 腕を花へ上げる、種がとれる（きらっ）、腕を胸の前へおろす（はじめ、おわり）
+CROUCH_T = (16.4, 99)  # イヴルがしゃがむ（座るまでしゃがんだまま）
+SEED = (17.0, 17.35, 17.6)   # 手から落とす、地面に着く、土をかける
+SIT_T = 19.8          # ふたりが座りこむ
+LOOK_T = 24.0         # 空を見る
+BUD_T = (29.6, 30.3)  # つぼみ ぽん、ぽん
 BGM_TAIL = 3.0
 BGM_START = max(VO['07'] + VLEN['07'] * SPEED, BUD_T[1] + 1.4) / SPEED + 0.12
 END = (BGM_START + BGM_TAIL) * SPEED
@@ -49,7 +50,7 @@ def key(points, t):
 
 FADE_IN = 0.6
 MOODLINE = [(0, 'heijou')]
-CAM = [(0, Z13), (15.4, Z13), (15.9, Z13G), (17.2, Z13G), (17.7, Z13), (22.6, Z13), (23.4, Z13S), (27.2, Z13S), (28.2, Z13H), (99, Z13H)]
+CAM = [(0, Z13), (15.0, Z13), (15.4, Z13F), (16.1, Z13F), (16.6, Z13G), (17.8, Z13G), (18.2, Z13), (23.2, Z13), (24.0, Z13S), (27.8, Z13S), (28.8, Z13H), (99, Z13H)]
 def cam_at(t):
     for (t0, a), (t1, b) in zip(CAM, CAM[1:]):
         if t0 <= t <= t1:
@@ -120,7 +121,11 @@ def eve_state(t):
     if HEAD_T <= t < HEAD_T + 1.2: kw['expr'] = 'odoroki'
     cr = win(t, CROUCH_T[0], CROUCH_T[1], 0.4); sit = win(t, SIT_T, 99, 0.5)
     k = max(cr, sit); kw.update({x: tuple(a * cr * (1 - sit) + b * sit for a, b in zip(CROUCH_E[x], SIT_E[x])) for x in ('legR', 'legL')})
-    if cr > 0.5 and t < SEED[1]: kw['armR'] = (-40, -10, 0)                         # 種をもつ手
+    up = key([(PICK[0], 0.0), (PICK[1], 1.0), (PICK[2], 1.0), (PICK[3], 0.0)], t)     # 頭の花へ手をのばして種をつまむ
+    hold = key([(PICK[2], 0.0), (PICK[3], 1.0), (SEED[0] + 0.2, 1.0), (SEED[0] + 0.6, 0.0)], t)   # 種を持った手（胸の前）
+    if up > 0 or hold > 0:
+        base = kw['armR']; tgt = PICK_ARM if up > 0 else HOLD_ARM; w = up if up > 0 else hold
+        kw['armR'] = tuple(a * (1 - w) + b * w for a, b in zip(base, tgt)); kw['front'] = up > 0.5
     if 16.8 <= t < 20.0: kw['expr'] = 'akire'
     w = win(t, LOOK_T, 99, 0.5)
     if w > 0: kw['tilt'] = kw['tilt'] * (1 - w) - 10 * w; kw['expr'] = 'uttori' if t >= LOOK_T + 0.3 else kw['expr']
@@ -131,9 +136,12 @@ def eve_state(t):
 def doll_state(t):
     made = key([(MADE[0], 0.0), (MADE[1], 1.0)], t)
     head = key([(HEAD_T, 0.0), (HEAD_T + 0.5, 1.0)], t)
-    seed = 0.0 if t < SEED[0] else (min(0.5, (t - SEED[0]) / 0.5 * 0.5 + 0.01) if t < SEED[1] else 1.0)
+    seed = 1.0 if t >= SEED[2] else 0.0
+    pick = (t - PICK[1] + 0.1) / 0.5 if PICK[1] - 0.1 <= t < PICK[1] + 0.4 else 0.0
+    hold = 1 if PICK[1] <= t < SEED[2] else 0
+    fall = 0.0 if t < SEED[0] else min(1.0, (t - SEED[0]) / (SEED[1] - SEED[0]))
     puff = win(t, PUFF[0] + 0.3, PUFF[1], 0.25)
-    return dict(doll=0, made=made, head=head, seed=seed, puff=puff)
+    return dict(doll=0, made=made, head=head, seed=seed, puff=puff, pick=pick, hold=hold, fall=fall)
 
 def shake(im, ox, oy):
     z = 1.04; cx, cy = im.width / 2, im.height / 2
@@ -186,7 +194,9 @@ def make_audio(path):
     put(sweep(500, 900, 0.18, 0.08, decay=0.1), MADE[1] - 0.1)                              # ぽん（人形ができた）
     put(fade(noise(PUFF[1] - PUFF[0] - 0.3, 0.12, lp=0.05, seed=21), 0.15, 0.4), PUFF[0] + 0.3)   # ふーっ
     put(sweep(300, 160, 0.12, 0.15, decay=0.06), HEAD_T + 0.45); put(fade(noise(0.08, 0.15, lp=0.2, seed=22), 0.005, 0.06), HEAD_T + 0.45)   # ころっ
-    put(fade(noise(0.25, 0.08, lp=0.1, seed=23), 0.02, 0.15), SEED[1])                       # 土をかける
+    put(sweep(1400, 2200, 0.15, 0.05, decay=0.08), PICK[1])                                    # きらっ（種がとれた）
+    put(fade(noise(0.05, 0.08, lp=0.3, seed=25), 0.003, 0.04), SEED[1])                         # ぽとっ
+    put(fade(noise(0.25, 0.08, lp=0.1, seed=23), 0.02, 0.15), SEED[2])                       # 土をかける
     put(fade(noise(0.3, 0.1, lp=0.08, seed=24), 0.02, 0.2), SIT_T + 0.3)                      # すとん
     for k, t0 in enumerate(BUD_T): put(sweep(700 + 200 * k, 1300 + 200 * k, 0.12, 0.1, decay=0.08), t0)   # ぽん、ぽん
     mix *= np.interp(tt, [0, END - 1.5, END], [1, 1, 0])
