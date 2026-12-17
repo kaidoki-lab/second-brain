@@ -9,6 +9,17 @@ _src = open(os.path.join(HERE, 'ep12_render.py'), encoding='utf-8').read()
 exec(_src[:_src.rindex("\nif __name__ == '__main__':")])
 ROCK_ON[0] = False
 
+# ---- うしろの岩かげ（ふたりの家）：2026-12-17 まろさん「いわかげからそとにでていて、とりあえずそこに定住している設定」----
+# 12話目の岩を、ふたりのうしろ（奥）に小さく置く。岩かげの暗さ（rock_shade）は、ふたりにはかけない
+HOME = dict(k=0.40, dx=-0.17, back=0.10)     # 大きさ（12話目の岩に対して）、横のずれ、奥へのずれ（画面の割合）
+def put_home(im, grow=1.0, sway=0.0):
+    x, y, rw, rh = rock_rect(); k = HOME['k']
+    w, h = rw * k, rh * k; bx = x + rw * 0.5 + FW * HOME['dx'] - w / 2; by = y + rh - h - FH * HOME['back']
+    m = Image.new('L', im.size); d = ImageDraw.Draw(m); Y = by + h * 0.97
+    d.ellipse((bx + w * 0.05, Y - FH * 0.012, bx + w * 0.95, Y + FH * 0.02), fill=70); m = m.filter(ImageFilter.GaussianBlur(FW * 0.01))
+    sh = Image.new('RGBA', im.size, (60, 34, 20, 0)); sh.putalpha(m); im.alpha_composite(sh)
+    im.alpha_composite(ROCK.resize((int(w), int(h)), Image.LANCZOS), (int(bx), int(by)))
+
 # ---- つぼみふたつ（イヴルの頭の右の髪。口からの位置、はば、角度：イヴルの絵の座標）----
 BUD = Image.open(os.path.join(PARTS, 'prop_bud_eve.png')).convert('RGBA')
 BUD_AT = [(70, -290, 46, 12), (120, -250, 38, 30)]
@@ -80,8 +91,8 @@ def put_puff(lay, ma, t=0.0):
 _C12 = compose12
 def compose13(**kw):
     """荒れ地。人形、種、息を、ふたりの前（地面）に描く"""
-    global props9
-    p9 = props9; t = kw.get('t', 0.0)
+    global props9, put_rock
+    p9 = props9; pr = put_rock; put_rock = put_home; t = kw.get('t', 0.0)
     def _p(s=None, tt=0.0, leaf=None):
         f = p9(s, tt, leaf)
         def g(lay, ma, me):
@@ -89,9 +100,10 @@ def compose13(**kw):
         return g
     props9 = _p
     try:
-        return _C12(**kw)
+        im = _C12(**kw)
     finally:
-        props9 = p9
+        props9 = p9; put_rock = pr
+    return im
 
 # ---- 13話目の静止画 ----
 Z13 = (2.6, 0.49, 0.80)                 # ふたりと、足もとの人形
