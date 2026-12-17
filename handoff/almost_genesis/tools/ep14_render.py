@@ -41,7 +41,19 @@ def grade(im):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 # ---- 蛇：岩のせり出しの上から、にゅるっとぶらさがる ----
-SNAKE_ROCK = dict(head=(0.24, 0.73), pts=P((0.24, 0.73), (0.24, 0.69), (0.245, 0.65), (0.25, 0.61), (0.26, 0.57)))   # アダモの頭の左上に、せり出しからぶらさがる
+def scr2pre(xy, zoom, wide=0.5):
+    """画面の割合（カメラで寄ったあと）→ 蛇の座標（寄る前、引きの画で小さくなる前）"""
+    z, cx, cy = zoom; w, h = 1 / z, 1 / z
+    x0 = min(max(cx - w / 2, 0), 1 - w); y0 = min(max(cy - h / 2, 0), 1 - h)
+    return [(WIDE_C[0] + (x / z + x0 - WIDE_C[0]) / wide, WIDE_C[1] + (y / z + y0 - WIDE_C[1]) / wide) for x, y in xy]
+# 岩かげの天井からぶらさがって、アダモの左に（2026-12-17 まろさん「ヘビのでかたがわからない」：前は頭がアダモの肩にのって、アダモの頭に見えていた）
+SNAKE_ROCK_SCR = [(0.10, 0.555), (0.105, 0.595), (0.135, 0.61), (0.16, 0.575), (0.165, 0.50), (0.16, 0.40), (0.15, 0.28), (0.14, 0.14), (0.13, 0.0), (0.12, -0.14)]
+def snake_rock(e=1.0, t=0.0, lean=0.0, zoom=None):
+    """e：0＝上の画面の外、1＝ぶらさがった。lean：アダモのほうへ頭を寄せる（0〜1）"""
+    d = (1 - e) * 0.62; n = len(SNAKE_ROCK_SCR)
+    xy = [(x + 0.006 * math.sin(t * 2.2 + k * 0.7) * (1 - k / n) + lean * 0.05 * (1 - k / n) ** 2, y - d) for k, (x, y) in enumerate(SNAKE_ROCK_SCR)]
+    pre = scr2pre(xy, zoom or ZR14)
+    return dict(head=pre[0], pts=P(*pre))
 SNAKE_TOP = dict(head=(0.74, 0.25), pts=P((0.74, 0.25), (0.75, 0.29), (0.78, 0.32), (0.82, 0.33), (0.86, 0.335)))   # 外の画で、岩のてっぺん（wide=0.5 なので、画面では半分の大きさ・位置）   # 外から見た岩の上（7）
 
 # ---- ごにょごにょ（耳もとのささやき）：小さな文字をふわっと ----
@@ -118,8 +130,8 @@ DOLLHEAD = dict(doll=0, made=1.0, head=1.0)
 G14 = dict(t=1.0, glow=0.0, mood='heijou')
 BEATS14 = [
   ('1 よる', dict(D=DOLLHEAD), dict(zoom=ZR14, eve_kw=E('futsu', **SIT_E), adamo_kw=A('futsu'), **G14)),
-  ('2 ごにょごにょ', dict(D=DOLLHEAD, WH=(0.10, 0.50)), dict(zoom=ZR14, snake_kw=dict(**SNAKE_ROCK, expr='warudakumi'), eve_kw=E('futsu', **SIT_E), adamo_kw=A('futsu', rot=-6), **G14)),
-  ('3 え？', dict(D=DOLLHEAD), dict(zoom=ZR14, snake_kw=dict(**SNAKE_ROCK, expr='warudakumi'), eve_kw=E('futsu', **SIT_E), adamo_kw=A('odoroki'), atext='……え？', **G14)),
+  ('2 ごにょごにょ', dict(D=DOLLHEAD, WH=(0.24, 0.555)), dict(zoom=ZR14, snake_kw=dict(**snake_rock(), expr='warudakumi'), eve_kw=E('futsu', **SIT_E), adamo_kw=A('futsu', rot=-6), **G14)),
+  ('3 え？', dict(D=DOLLHEAD), dict(zoom=ZR14, snake_kw=dict(**snake_rock(), expr='warudakumi'), eve_kw=E('futsu', **SIT_E), adamo_kw=A('odoroki'), atext='……え？', **G14)),
   ('4 え？', dict(D=DOLLHEAD, WH=(0.42, 0.40)), dict(zoom=ZH14, eve_kw=E('odoroki', blush=1.0, **SIT_E), adamo_kw=A('futsu', dx=0.03, rot=10), etext='……え？', **G14)),
   ('5 ちょっとだけ', dict(D=DOLLHEAD), dict(zoom=ZH14, eve_kw=E('akire', blush=1.0, tilt=-14, **SIT_E), adamo_kw=A('konwaku'), etext='……ちょっとだけ、なら', **G14)),
   ('6 岩の外', dict(D=DOLLHEAD, IN=1.0, ST=1.0, PE=1.0), dict(zoom=ZOUT14, **G14)),
