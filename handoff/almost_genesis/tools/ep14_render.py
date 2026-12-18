@@ -120,6 +120,29 @@ def compose14(snake_kw=None, **kw):
     put_whisper(out, t)
     return out
 
+# ---- 「ここから先は、見せられない」：中をのぞこうと寄ったところへ、蛇の顔だけ画面いっぱいに横から飛び出てくる ----
+# （2026-12-18 まろさん「もっとアップでなかをのぞこうとしたとき ヘビの顔だけ画面いっぱいによこから飛び出てくる」）
+ZPEEK14 = (3.2, 0.55, 0.76)             # くぼみの口へ寄る（外の画で、中をのぞく）
+BIG = [0.0]                             # 0＝右の画面の外、1＝まんなか
+BIG_K = 3.7                             # 頭の絵の倍率（1080 の画面で、頭が横いっぱいくらい）
+def put_bigsnake(im, e, t=0.0, expr='warudakumi', tongue=0.0):
+    """画面のあとから貼る（カメラの外）。返り値は口（ピクセル）と頭のてっぺん（フキダシ用）"""
+    if e <= 0.001: return None
+    k = BIG_K * FW / 1080
+    path = [(0, 0), (60, 90), (200, 150), (420, 170), (700, 175), (1000, 175)]   # 首から右下へ体（画面の外へ）
+    img, an = snake(PARTS, path, expr=expr, tongue=tongue, head_rot=-4 + 3 * math.sin(t * 3))
+    img = img.resize((int(img.width * k), int(img.height * k)), Image.LANCZOS)
+    nx, ny = an['neck'][0] * k, an['neck'][1] * k
+    X = FW * (0.40 + 1.3 * (1 - e)); Y = FH * 0.80 + FH * 0.006 * math.sin(t * 2.3)
+    ox, oy = X - nx, Y - ny
+    L = Image.new('RGBA', im.size); L.alpha_composite(img, (int(ox), int(oy)))
+    if NIGHT[0] > 0:                     # 夜の色を少しだけ（まわりになじむように、でも目立つように）
+        n0 = NIGHT[0]; NIGHT[0] = n0 * 0.45; g = grade(L).convert('RGBA'); NIGHT[0] = n0
+        g.putalpha(L.getchannel('A')); L = g
+    im.alpha_composite(L)
+    mx, my = an['mouth'][0] * k + ox, an['mouth'][1] * k + oy
+    return (mx, my), an['top'] * k + oy
+
 # ---- 14話目の静止画 ----
 ZR14 = (2.1, 0.52, 0.76)                # 岩かげの中のふたり
 ZH14 = (2.8, 0.50, 0.74)                # 耳もと

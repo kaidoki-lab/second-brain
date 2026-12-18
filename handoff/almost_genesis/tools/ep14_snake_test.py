@@ -2,14 +2,14 @@
 import sys, os, math, subprocess, wave
 import numpy as np
 TOOLS = '/home/user/second-brain/handoff/almost_genesis/tools'
-# 使い方: python ep14_snake_test.py 部品フォルダ 出力フォルダ（2026-12-17 まろさん「ヘビのでかたがわからないから動画でみせて」）
+# 使い方: python ep14_snake_test.py 部品フォルダ 出力フォルダ（v2：2026-12-18 まろさん「なかをのぞこうとしたとき、ヘビの顔だけ画面いっぱいによこから飛び出てくる」）
 PARTS, OUTDIR = sys.argv[1], os.path.abspath(sys.argv[2])
 sys.argv = [sys.argv[0], PARTS, OUTDIR, '--scale', '0.5']
 sys.path.insert(0, TOOLS)
 __file__ = os.path.join(TOOLS, 'ep14_render.py')
 _src = open(os.path.join(TOOLS, 'ep14_render.py'), encoding='utf-8').read()
 exec(_src[:_src.rindex("\nif __name__ == '__main__':")])
-FPS = 24; END = 11.0
+FPS = 24; END = 11.6
 def key(points, t):
     for (t0, v0), (t1, v1) in zip(points, points[1:]):
         if t0 <= t <= t1:
@@ -17,10 +17,10 @@ def key(points, t):
     return points[0][1] if t < points[0][0] else points[-1][1]
 CUT = 5.6
 DOWN = (0.6, 1.5); WHIS = (1.9, 3.2); EH = (3.3, 4.4); UP = (4.6, 5.3)
-SIDE = (6.6, 7.6); STXT = (8.0, 10.6); CURT = (9.0, 10.2)
+PEEK = (6.2, 8.0); POP = (8.1, 8.35); STXT = (8.5, 10.9); CURT = (10.3, 11.0)
 def cam(t):
     if t < CUT: return ZR14
-    u = key([(7.6, 0.0), (8.0, 1.0)], t); a, b = ZOUT14, ZTOP14
+    u = key([(PEEK[0], 0.0), (PEEK[1], 1.0)], t); a, b = ZOUT14, ZPEEK14
     z = math.exp(math.log(a[0]) + (math.log(b[0]) - math.log(a[0])) * u)
     return (z, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u)
 def make_frame(n):
@@ -35,15 +35,17 @@ def make_frame(n):
         im = compose14(zoom=ZR14, t=t, snake_kw=sk, eve_kw=E('futsu', **SIT_E), adamo_kw=A(ad, rot=-6 * lean), atext='……え？' if EH[0] <= t < EH[1] else None, glow=0.0, mood='heijou')
     else:
         set14(D=DOLLHEAD, IN=1.0, ST=1.0, PE=1.0, CU=key([(CURT[0], 0.0), (CURT[1], 0.25)], t))
-        e = key([(SIDE[0], 0.0), (SIDE[1] - 0.2, 1.04), (SIDE[1], 1.0)], t)
-        sk = None
-        if e > 0.01:
-            sk = dict(**SNAKE_TOP); dx = (1 - e) * 0.40 * FW
-            sk['pts'] = [(x + dx + 6 * math.sin(t * 2 + k), y) for k, (x, y) in enumerate(sk['pts'])]; sk['head'] = (sk['head'][0] + dx / FW, sk['head'][1])
-            sk.update(expr='warudakumi', tongue=0.7 if math.sin(t * 4.3) > 0.8 else 0.0)
         globals()['ROCK_CX'], globals()['ROCK_H'] = OUT_CX, OUT_H
-        im = compose14(zoom=cam(t), t=t, snake_kw=sk, eve_kw=E('futsu', dx=3.0), adamo_kw=A('futsu', dx=3.0), wide=OUT_WIDE,
-                       stext='……ここから先は、見せられない' if STXT[0] <= t < STXT[1] else None, glow=0.0, mood='heijou')
+        im = compose14(zoom=cam(t), t=t, eve_kw=E('futsu', dx=3.0), adamo_kw=A('futsu', dx=3.0), wide=OUT_WIDE, glow=0.0, mood='heijou').convert('RGBA')
+        if t >= POP[0]:
+            u = min(1.0, (t - POP[0]) / (POP[1] - POP[0])); e = 1 - (1 - u) ** 3 + 0.05 * math.sin(min(1.0, (t - POP[1]) / 0.3) * math.pi) * (t > POP[1])
+            jx = 6 * math.sin(t * 60) * max(0.0, 1 - (t - POP[0]) / 0.4)
+            r = put_bigsnake(im, e, t, tongue=0.7 if math.sin(t * 4.3) > 0.85 else 0.0)
+            if r and STXT[0] <= t < STXT[1]:
+                balloon(im, '……ここから先は、見せられない', (min(r[0][0], FW * 0.75), r[0][1]), max(r[1], FH * 0.22), size=0.06)
+            if jx: im = im.transform(im.size, Image.AFFINE, (1, 0, jx, 0, 1, 0))
+        c = key([(CURT[0], 0.0), (CURT[1], 1.0)], t)
+        if c > 0: ImageDraw.Draw(im).rectangle((0, 0, FW, int(FH * c)), fill=(8, 6, 10, 255))
     im.convert('RGB').save(os.path.join(OUTDIR, 'frames', f'{n:04d}.png')); return n
 SR = 48000
 def noise(dur, amp, lp=0.02, seed=1):
@@ -57,9 +59,11 @@ def make_audio(path):
         i = int(SR * t); j = min(L, i + len(x)); mix[i:j] += x[:j - i] * g
     for k in range(int(END * 3)):                                         # 虫の声（夜）
         put(np.sin(2 * np.pi * 4200 * np.arange(int(SR * 0.05)) / SR) * np.hanning(int(SR * 0.05)) * 0.012, 0.15 + k * 0.33 + 0.05 * (k % 3))
-    for t0, t1 in (DOWN, UP, SIDE):                                        # しゅるしゅる
+    for t0, t1 in (DOWN, UP):                                        # しゅるしゅる
         for k in range(int((t1 - t0) / 0.18)): put(fade(noise(0.14, 0.05, lp=0.2, seed=40 + k), 0.03, 0.06), t0 + k * 0.18)
     for k in range(10): put(fade(noise(0.07, 0.025, lp=0.3, seed=60 + k), 0.01, 0.03), WHIS[0] + k * 0.12)   # ごにょごにょ（ささやき）
+    put(fade(noise(0.25, 0.12, lp=0.08, seed=77), 0.01, 0.15), POP[0])   # しゅばっ（飛び出す）
+    for k in range(3): put(np.sin(2 * np.pi * (180 - 40 * k) * np.arange(int(SR * 0.12)) / SR) * np.exp(-np.arange(int(SR * 0.12)) / SR / 0.05) * 0.25, POP[1] + k * 0.005)   # どん
     mix = mix / max(np.abs(mix).max(), 1e-6) * 0.6
     with wave.open(path, 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
