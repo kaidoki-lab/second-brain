@@ -15,9 +15,12 @@ KID_LAST = {}                          # 口（ピクセル）と頭のてっぺ
 def put_kid(im, who, x=0.5, feet=0.90, rot=0.0, sy=1.0, k=1.0):
     src = KID_IMG[who]; h = FH * KID_H[who] * k; w = src.width * h / src.height
     img = src.resize((max(1, int(w)), max(1, int(h * sy))), Image.LANCZOS)
-    if rot: img = img.rotate(rot, resample=Image.BICUBIC, expand=True, center=(img.width / 2, img.height))
+    if rot:
+        h0 = img.height; img = img.rotate(rot, resample=Image.BICUBIC, expand=True)
+        Y_ADJ = (img.height - h0) / 2
+    else: Y_ADJ = 0
     X, Y = FW * x, FH * feet
-    L = Image.new('RGBA', im.size); L.alpha_composite(img, (int(X - img.width / 2), int(Y - img.height)))
+    L = Image.new('RGBA', im.size); L.alpha_composite(img, (int(X - img.width / 2), int(Y - img.height + Y_ADJ)))
     if MORNING[0] > 0 or NIGHT[0] > 0:          # 朝の色をそろえる
         g = grade(L).convert('RGBA'); g.putalpha(L.getchannel('A')); L = g
     im.alpha_composite(L)
