@@ -158,7 +158,7 @@ BEATS14 = [
   ('4 え？', dict(D=DOLLHEAD, WH=(0.42, 0.40)), dict(zoom=ZH14, eve_kw=E('odoroki', blush=1.0, **SIT_E), adamo_kw=A('futsu', dx=0.03, rot=10), etext='……え？', **G14)),
   ('5 ちょっとだけ', dict(D=DOLLHEAD), dict(zoom=ZH14, eve_kw=E('akire', blush=1.0, tilt=-14, **SIT_E), adamo_kw=A('konwaku'), etext='……ちょっとだけ、なら', **G14)),
   ('6 岩の外', dict(D=DOLLHEAD, IN=1.0, ST=1.0, PE=1.0), dict(zoom=ZOUT14, **G14)),
-  ('7 見せられない', dict(D=DOLLHEAD, IN=1.0, ST=0.5, PE=0.5, CU=0.25), dict(zoom=ZTOP14, snake_kw=dict(**SNAKE_TOP, expr='warudakumi'), stext='……ここから先は、見せられない', **G14)),
+  ('7 見せられない', dict(D=DOLLHEAD, IN=1.0, ST=1.0, PE=1.0), dict(zoom=ZPEEK14, big='……ここから先は、見せられない', **G14)),   # のぞこうと寄ったら、蛇の顔が横から画面いっぱいに
   ('8 あさ', dict(D=DOLLHEAD, NI=0.0, MO=1.0), dict(zoom=ZR14, eve_kw=E('uttori', blush=0.6, buds=(1.6, 1.4), **SIT_E), adamo_kw=A('konwaku', rot=-12, dy=0.01), atext='……つかれた', **G14)),
 ]
 def set14(D=None, WH=None, IN=0.0, ST=0.0, PE=0.0, CU=0.0, NI=1.0, MO=0.0):
@@ -174,7 +174,11 @@ if __name__ == '__main__':
         set14(**g)
         if INSIDE[0] >= 1: kw = dict(kw, eve_kw=E('futsu', dx=3.0), adamo_kw=A('futsu', dx=3.0), wide=OUT_WIDE)   # ふたりは奥（画面の外へ出しておく）
         ROCK_CX, ROCK_H = (OUT_CX, OUT_H) if INSIDE[0] >= 1 else (0.555, 1.05)
-        im = compose14(**kw).convert('RGB'); im.save(os.path.join(OUT, f'beat_{k:02d}.png')); shots.append((name, im)); print(name, flush=True)
+        big = kw.pop('big', None)
+        im = compose14(**kw).convert('RGBA')
+        if big:
+            r = put_bigsnake(im, 1.0, 1.0); balloon(im, big, (min(r[0][0], FW * 0.75), r[0][1]), max(r[1], FH * 0.22), size=0.06)
+        im = im.convert('RGB'); im.save(os.path.join(OUT, f'beat_{k:02d}.png')); shots.append((name, im)); print(name, flush=True)
     set14()
     cols = 4; tw, th = FW // 4, FH // 4; rows = (len(shots) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * tw + (cols + 1) * 10, rows * (th + 40) + 10), (40, 40, 46))
