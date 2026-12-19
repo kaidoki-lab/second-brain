@@ -1,6 +1,6 @@
 """17話目「しごと」の絵（昼の岩かげの前）。16話目の ep16_render.py（兄弟、泥人形）をそのまま使う。
 使い方: python ep17_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
-  カインコが畑を作る、アベルンに羊がなつく、羊が芽を食べる。アダモとイヴルは出ない（画面の外）。畑・芽・土はコード、羊は H-01 の絵
+  カインコが畑を作る、アベルンに羊がなつく、羊が芽を食べる。アダモとイヴルは出ない（画面の外）。畑は F-01、芽は2話目、土は畑の絵から切る、羊は H-01 の絵
 """
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,16 +17,23 @@ SPROUT_Y = 0.935
 DIRT = []                               # [(x, y, r)] 飛んでいる土
 MEE = [None]                            # (x, y)「メェ」の文字
 
+FIELD_IMG = Image.open(os.path.join(PARTS, 'prop_field.png')).convert('RGBA')   # F-01 畑の絵（水彩）。2026-12-19 まろさん「草と畑のタッチが全くあっていない」
 def put_field(im):
     if FIELD[0] <= 0: return
-    l, t, r, b = FIELD_BOX; cx = (l + r) / 2; a = FIELD[0]
-    L = Image.new('RGBA', im.size); d = ImageDraw.Draw(L)
-    w = (r - l) * (0.3 + 0.7 * a) / 2
-    d.ellipse((FW * (cx - w), FH * t, FW * (cx + w), FH * b), fill=(118, 78, 46, 235), outline=(86, 54, 30, 255), width=max(1, int(FW * 0.003)))
-    for k in range(3):                                                    # うね
-        yy = FH * (t + (b - t) * (0.3 + 0.22 * k))
-        d.arc((FW * (cx - w * 0.85), yy - FH * 0.006, FW * (cx + w * 0.85), yy + FH * 0.012), 200, 340, fill=(90, 58, 32, 255), width=max(1, int(FW * 0.004)))
-    im.alpha_composite(L)
+    l, t, r, b = FIELD_BOX; cx = (l + r) / 2; cy = (t + b) / 2; a = FIELD[0]
+    w = FW * (r - l) * (0.3 + 0.7 * a); h = FIELD_IMG.height * w / FIELD_IMG.width
+    f = FIELD_IMG.resize((max(2, int(w)), max(2, int(h))), Image.LANCZOS)
+    im.alpha_composite(f, (int(FW * cx - w / 2), int(FH * cy - h / 2)))
+def _clump(seed):                                                     # 畑の絵の土から切った、飛ぶ土のかたまり
+    rng = np.random.default_rng(seed); W, H = FIELD_IMG.size
+    cx, cy, R = int(W * (0.35 + 0.3 * rng.random())), int(H * (0.4 + 0.2 * rng.random())), 60
+    c = FIELD_IMG.crop((cx - R, cy - R, cx + R, cy + R))
+    m = Image.new('L', c.size); d = ImageDraw.Draw(m)
+    pts = [(R + R * (0.75 + 0.25 * rng.random()) * math.cos(q), R + R * (0.75 + 0.25 * rng.random()) * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 11)[:-1]]
+    d.polygon(pts, fill=255); c.putalpha(m)
+    o = Image.new('RGBA', c.size); od = ImageDraw.Draw(o); od.polygon(pts, outline=(96, 58, 30, 255), width=5)
+    c.alpha_composite(o); return c
+CLUMPS = [_clump(s) for s in (3, 7, 11)]
 SPROUT_IMG = Image.open(os.path.join(PARTS, 'prop_sprout.png')).convert('RGBA')   # 2話目の芽の絵（水彩）。2026-12-19 まろさん「草と畑のタッチが全くあっていない」
 def put_sprouts(im):
     for x, g in SPROUTS:
@@ -35,9 +42,24 @@ def put_sprouts(im):
         sp = SPROUT_IMG.resize((max(2, int(w)), max(2, int(h))), Image.LANCZOS)
         im.alpha_composite(sp, (int(FW * x - w / 2), int(FH * SPROUT_Y - h * 0.92)))
 def put_dirt(im):
-    if not DIRT: return
-    d = ImageDraw.Draw(im)
-    for x, y, r in DIRT: d.ellipse((FW * x - FW * r, FH * y - FW * r, FW * x + FW * r, FH * y + FW * r), fill=(120, 80, 48, 255), outline=(80, 50, 28, 255))
+    for i, (x, y, r) in enumerate(DIRT):
+        c = CLUMPS[i % len(CLUMPS)].resize((max(2, int(FW * r * 2.4)),) * 2, Image.LANCZOS).rotate(37 * i, resample=Image.BICUBIC)
+        im.alpha_composite(c, (int(FW * x - c.width / 2), int(FH * y - c.height / 2)))
+LEAF_TEX = (lambda L: L.crop((int(L.width * 0.22), int(L.height * 0.40), int(L.width * 0.40), int(L.height * 0.58))))(Image.open(os.path.join(PARTS, 'prop_leaf.png')).convert('RGBA'))
+NECK17 = [0.0]                                                        # 0〜1：首のつる（葉の絵の色で描く）
+def put_neck17(im):
+    if NECK17[0] <= 0 or HEAD16['mode'] != 'on': return
+    hx, hy, hh = doll_neck(); m = Image.new('L', im.size); d = ImageDraw.Draw(m); w = max(3, int(FW * 0.015))
+    for i in range(int(3 * NECK17[0])):                              # 太めのつるを3本、少しななめに
+        yy = hy + hh * (0.31 + 0.09 * i)
+        d.arc((hx - hh * 0.42, yy - hh * 0.09, hx + hh * 0.42, yy + hh * 0.11), 10, 170, fill=255, width=w)
+    x0, y0 = int(hx - hh * 0.6), int(hy + hh * 0.1); bw, bh = int(hh * 1.2), int(hh * 0.5)
+    tex = LEAF_TEX.resize((max(2, bw), max(2, bh)), Image.LANCZOS)
+    L = Image.new('RGBA', im.size); L.paste(tex, (x0, y0))
+    a = np.minimum(np.array(m), np.array(L.getchannel('A'))); L.putalpha(Image.fromarray(a))
+    from PIL import ImageFilter
+    edge = Image.fromarray(a).filter(ImageFilter.MaxFilter(3)); O = Image.new('RGBA', im.size, (58, 92, 34, 255)); O.putalpha(edge)
+    im.alpha_composite(O); im.alpha_composite(L)
 def put_sheep(im, x=0.85, feet=0.965, flip=True, rot=0.0, k=1.0, sy=1.0):
     h = FH * SHEEP_H * k; w = SHEEP.width * h / SHEEP.height
     img = SHEEP.resize((max(2, int(w)), max(2, int(h * sy))), Image.LANCZOS)
@@ -59,7 +81,7 @@ def compose17(**kw):
     kw = dict(kw, eve_kw=E('futsu', **HIDE), adamo_kw=A('futsu', **HIDE))
     im = compose14(**kw).convert('RGBA')
     put_field(im); put_sprouts(im)
-    put_doll16(im) if DOLL_ON[0] else None
+    (put_doll16(im), put_neck17(im)) if DOLL_ON[0] else None
     if SHEEP17 and SHEEP17.get('back'): put_sheep(im, **{k: v for k, v in SHEEP17.items() if k != 'back'})
     for who in ('B', 'K'):
         if who in KIDS: put_kid(im, who, **KIDS[who])
@@ -93,7 +115,7 @@ if __name__ == '__main__':
     only = [a for a in sys.argv if a.startswith('--only=')]
     sel = [int(x) for x in only[0][7:].split(',')] if only else None
     shots = []
-    set14(D=dict(doll=None), NI=0.0, MO=0.0); DOLL16.update(DOLL17); set16(SC, 1.0, False)
+    set14(D=dict(doll=None), NI=0.0, MO=0.0); DOLL16.update(DOLL17); set16(SC, 0.0, False); NECK17[0] = 1.0
     for k, (name, g, kids, sheep) in enumerate(BEATS17):
         if sel is not None and k not in sel: continue
         KIDS.clear(); KIDS.update(kids); BURST[0] = None; SHEEP17.clear(); SHEEP17.update(sheep); set17(g)
