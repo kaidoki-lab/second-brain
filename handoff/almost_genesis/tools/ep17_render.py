@@ -13,7 +13,7 @@ SHEEP17 = {}                            # dict(x, feet, flip, rot, k)。空な�
 FIELD = [0.0]                           # 0〜1：畑（ほりかえした土）
 FIELD_BOX = (0.24, 0.855, 0.86, 0.985)  # 畑（左、上、右、下。画面の割合）
 SPROUTS = []                            # [(x, 大きさ 0〜1)]
-SPROUT_Y = 0.915
+SPROUT_Y = 0.935
 DIRT = []                               # [(x, y, r)] 飛んでいる土
 MEE = [None]                            # (x, y)「メェ」の文字
 
@@ -27,15 +27,13 @@ def put_field(im):
         yy = FH * (t + (b - t) * (0.3 + 0.22 * k))
         d.arc((FW * (cx - w * 0.85), yy - FH * 0.006, FW * (cx + w * 0.85), yy + FH * 0.012), 200, 340, fill=(90, 58, 32, 255), width=max(1, int(FW * 0.004)))
     im.alpha_composite(L)
+SPROUT_IMG = Image.open(os.path.join(PARTS, 'prop_sprout.png')).convert('RGBA')   # 2話目の芽の絵（水彩）。2026-12-19 まろさん「草と畑のタッチが全くあっていない」
 def put_sprouts(im):
-    if not SPROUTS: return
-    d = ImageDraw.Draw(im)
     for x, g in SPROUTS:
         if g <= 0: continue
-        X, Y = FW * x, FH * SPROUT_Y; h = FH * 0.05 * g; lw = FW * 0.03 * g
-        d.line((X, Y, X, Y - h), fill=(90, 140, 60, 255), width=max(1, int(FW * 0.004)))
-        d.ellipse((X - lw * 1.9, Y - h - lw * 0.6, X, Y - h + lw * 0.4), fill=(140, 190, 90, 255), outline=(80, 120, 50, 255))
-        d.ellipse((X, Y - h - lw * 0.6, X + lw * 1.9, Y - h + lw * 0.4), fill=(140, 190, 90, 255), outline=(80, 120, 50, 255))
+        w = FW * 0.075 * g; h = SPROUT_IMG.height * w / SPROUT_IMG.width
+        sp = SPROUT_IMG.resize((max(2, int(w)), max(2, int(h))), Image.LANCZOS)
+        im.alpha_composite(sp, (int(FW * x - w / 2), int(FH * SPROUT_Y - h * 0.92)))
 def put_dirt(im):
     if not DIRT: return
     d = ImageDraw.Draw(im)
