@@ -41,6 +41,14 @@ def put_sprouts(im):
         w = FW * 0.075 * g; h = SPROUT_IMG.height * w / SPROUT_IMG.width
         sp = SPROUT_IMG.resize((max(2, int(w)), max(2, int(h))), Image.LANCZOS)
         im.alpha_composite(sp, (int(FW * x - w / 2), int(FH * SPROUT_Y - h * 0.92)))
+EATEN17 = [None]                                                      # (x, y, 大きさ, 回転)：羊の口にくわえられた芽（羊より手前）
+def put_eaten(im):
+    if not EATEN17[0]: return
+    x, y, g, r = EATEN17[0]
+    if g <= 0.02: return
+    w = FW * 0.075 * g; h = SPROUT_IMG.height * w / SPROUT_IMG.width
+    sp = SPROUT_IMG.resize((max(2, int(w)), max(2, int(h))), Image.LANCZOS).rotate(r, expand=True, resample=Image.BICUBIC)
+    im.alpha_composite(sp, (int(FW * x - sp.width / 2), int(FH * y - sp.height / 2)))
 def put_dirt(im):
     for i, (x, y, r) in enumerate(DIRT):
         c = CLUMPS[i % len(CLUMPS)].resize((max(2, int(FW * r * 2.4)),) * 2, Image.LANCZOS).rotate(37 * i, resample=Image.BICUBIC)
@@ -86,6 +94,7 @@ def compose17(**kw):
     for who in ('B', 'K'):
         if who in KIDS: put_kid(im, who, **KIDS[who])
     if SHEEP17 and not SHEEP17.get('back'): put_sheep(im, **SHEEP17)
+    put_eaten(im)
     put_dirt(im); put_mee(im)
     return im
 DOLL_ON = [True]

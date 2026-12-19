@@ -32,7 +32,11 @@ DOLL_DROP = (8.4, 8.8)                 # かかしが、ぽん
 MEE_T = 11.4                           # メェ
 SHEEP_IN = (12.0, 14.8)                # 羊がとことこ来る
 RUB = (15.0, 19.0)                     # すりすり
-TO_SPR = (19.2, 20.2); EAT = (20.4, 21.0)   # 芽のところへ → ぱくっ
+TO_SPR = (19.0, 19.8); EAT = (20.0, 20.7)   # 芽のところへ（口が芽の上）→ ぱくっ（芽がぬけて口の中へ）
+CHEW = (20.7, 22.4)                    # もぐもぐ
+ZOOM_E = (19.3, 19.8, 20.9, 21.15)     # 羊と芽に寄る → もどる（「あっ」の前）
+SHEEP_MOUTH = (-0.147, -0.080)          # 羊の口（羊の足もと中心から、画面の割合。左向き）
+EAT_X = 0.66                             # 2026-12-19 まろさん「食べる芽の位置をかえる」→ かかしのすぐ右の芽
 BACK = (22.6, 23.4)                    # 羊がアベルンのところへもどる
 BGM_TAIL = 3.0
 BGM_START = (VO['06'] + VLEN['06'] * SPEED + 1.6) / SPEED + 0.12
@@ -75,19 +79,21 @@ def sprouts_at(t):
     out = []
     for x, t0 in POP:
         s = lin(t, t0, t0 + 0.35); g = s * (1 + 0.3 * math.sin(math.pi * s))
-        if x == 0.74 and t >= EAT[0]: g *= 1 - lin(t, EAT[0], EAT[1])
+        if x == EAT_X and t >= EAT[0] + 0.35: g = 0.0                    # ぬけた（口の中は eaten_at）
         out.append((x, g))
     return out
 def sheep_at(t):
     if t < SHEEP_IN[0]: return {}
     walking = SHEEP_IN[0] <= t < SHEEP_IN[1] + 0.2 or TO_SPR[0] <= t < TO_SPR[1] or BACK[0] <= t < BACK[1]
-    x = key([(SHEEP_IN[0], 1.12), (SHEEP_IN[1], 0.80), (TO_SPR[0], 0.80), (TO_SPR[1], 0.72), (BACK[0], 0.72), (BACK[1], 0.76)], t)
-    feet = key([(SHEEP_IN[1], 0.975), (TO_SPR[0], 0.985), (TO_SPR[1], 0.96), (BACK[0], 0.96), (BACK[1], 0.985)], t)
+    x = key([(SHEEP_IN[0], 1.12), (SHEEP_IN[1], 0.80), (TO_SPR[0], 0.80), (TO_SPR[1], EAT_X - SHEEP_MOUTH[0]), (BACK[0], EAT_X - SHEEP_MOUTH[0]), (BACK[1], 0.78)], t)
+    feet = key([(SHEEP_IN[1], 0.975), (TO_SPR[0], 0.985), (TO_SPR[1], 0.975), (BACK[0], 0.975), (BACK[1], 0.985)], t)
     rot = 0.0
     if walking: feet -= 0.008 * abs(math.sin(t * 12)); rot += 4 * math.sin(t * 12)
     if RUB[0] <= t < RUB[1]: x += 0.012 * math.sin(t * 7) * win(t, RUB[0], RUB[1], 0.3); rot -= 6 * win(t, RUB[0], RUB[1], 0.3)
-    if EAT[0] - 0.2 <= t < EAT[1] + 0.6: rot -= 14 * win(t, EAT[0] - 0.2, EAT[1] + 0.6, 0.2) * (0.8 + 0.2 * math.sin(t * 20))
-    return dict(x=x, feet=feet, flip=False, rot=rot)
+    rot += 10 * win(t, TO_SPR[1], EAT[0] + 0.35, 0.2)                             # 頭を下げて、芽をくわえる
+    rot -= 6 * win(t, EAT[0] + 0.35, EAT[1] + 0.2, 0.15)                            # ぐいっと、ひっこぬく
+    sy = 1 + 0.035 * math.sin((t - CHEW[0]) * 18) * win(t, CHEW[0], CHEW[1], 0.1)   # もぐもぐ
+    return dict(x=x, feet=feet, flip=False, rot=rot, sy=sy)
 
 def kid_state(t, who):
     talk = env(KENV if who == 'K' else BENV, t); i = 0 if who == 'K' else 1
@@ -108,6 +114,13 @@ def kid_state(t, who):
         kw['rot'] -= 12 * win(t, VO['05'] - 0.4, 99, 0.4)                          # ごめん
     return kw
 
+def eaten_at(t, sh):
+    """ぬかれた芽：口にくわえられて、もぐもぐでだんだん小さく"""
+    if not (EAT[0] + 0.35 <= t < CHEW[1]) or not sh: return None
+    mx, my = sh['x'] + SHEEP_MOUTH[0], sh['feet'] + SHEEP_MOUTH[1] + 0.02
+    u = lin(t, EAT[0] + 0.35, EAT[1]); g = 1.0 - 0.9 * lin(t, CHEW[0], CHEW[1] - 0.2)
+    return (EAT_X + (mx - EAT_X) * u, 0.91 + (my - 0.91) * u, g, -70 * u + 8 * math.sin(t * 18) * lin(t, CHEW[0], CHEW[0] + 0.2))
+def zoom_e(t): return key([(ZOOM_E[0], 1.0), (ZOOM_E[1], 1.75), (ZOOM_E[2], 1.75), (ZOOM_E[3], 1.0)], t)
 def doll_at(t):
     if t < DOLL_DROP[0]: return None
     u = lin(t, DOLL_DROP[0], DOLL_DROP[1]); bump = 0.012 * abs(math.sin((t - DOLL_DROP[1]) * 10)) * win(t, DOLL_DROP[1], DOLL_DROP[1] + 0.6, 0.05)
@@ -120,10 +133,15 @@ def make_frame(n):
     KIDS.clear(); KIDS.update(K=kid_state(t, 'K'), B=kid_state(t, 'B')); BURST[0] = None
     FIELD[0] = 0.3 + 0.7 * lin(t, DIG[0], DIG[1]); SPROUTS[:] = sprouts_at(t); DIRT[:] = dirt_at(t)
     MEE[0] = (0.90, 0.80) if MEE_T <= t < MEE_T + 1.4 else None
-    SHEEP17.clear(); SHEEP17.update(sheep_at(t))
+    SHEEP17.clear(); SHEEP17.update(sheep_at(t)); EATEN17[0] = eaten_at(t, SHEEP17)
     d = doll_at(t); DOLL_ON[0] = d is not None
     if d: DOLL16.update(x=DOLL17['x'], feet=d[0]); set16(dict(mode='on', rot=d[1]), 0.0, False); NECK17[0] = 1.0
     im = compose17(zoom=Z17, t=t, glow=0.0, mood='heijou').convert('RGBA')
+    zf = zoom_e(t)
+    if zf > 1.001:                                                       # 羊と芽に寄る（ふきだしは出ない時間）
+        cx, cy = FW * 0.74, FH * 0.86; w, h = FW / zf, FH / zf
+        x0 = min(max(cx - w / 2, 0), FW - w); y0 = min(max(cy - h / 2, 0), FH - h)
+        im = im.crop((int(x0), int(y0), int(x0 + w), int(y0 + h))).resize((FW, FH), Image.LANCZOS)
     bs = lambda txt: min(0.06, 0.80 / max(1, len(txt)))
     for t0, t1, who, txt in BTEXTS:
         if not (t0 <= t < t1): continue
@@ -169,7 +187,8 @@ def make_audio(path):
     for k in range(int((SHEEP_IN[1] - SHEEP_IN[0]) / 0.26)):                                  # とことこ
         put(fade(noise(0.03, 0.04, lp=0.3, seed=50 + k), 0.002, 0.02), SHEEP_IN[0] + k * 0.26)
     for k in range(5): put(fade(noise(0.12, 0.03, lp=0.08, seed=60 + k), 0.03, 0.06), RUB[0] + 0.3 + k * 0.6)   # すりすり
-    for k in range(3): put(fade(noise(0.05, 0.08, lp=0.25, seed=70 + k), 0.003, 0.04), EAT[0] + k * 0.18)        # もぐもぐ（ぱくっ）
+    put(fade(noise(0.06, 0.10, lp=0.3, seed=69), 0.002, 0.04), EAT[0] + 0.3); put(sweep(900, 1500, 0.06, 0.07, decay=0.03), EAT[0] + 0.35)   # ぷちっ（ぬける）
+    for k in range(int((CHEW[1] - CHEW[0]) / 0.35)): put(fade(noise(0.06, 0.08, lp=0.25, seed=70 + k), 0.003, 0.04), CHEW[0] + k * 0.35)   # もぐもぐ
     mix *= np.interp(tt, [0, END - 1.5, END], [1, 1, 0])
     if SPEED != 1.0:
         tmp, fast = path + '.bed.wav', path + '.bedfast.wav'
