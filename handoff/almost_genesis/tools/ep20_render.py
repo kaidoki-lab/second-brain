@@ -66,7 +66,7 @@ BEATS20 = [
   ('3 もどしてやる', dict(glow=1.0, mood='nise', eve_kw=E('odoroki'), adamo_kw=A('futsu', **AOUT), gtext=[('イヴルよ……らくえんに、', 0.09), ('もどしてやるのである', 0.15)], gsize=0.06), 0.0),
   ('4 ほんとう！？', dict(glow=1.0, mood='nise', etext='ほんとう！？', eve_kw=E('warai', **PRAY), adamo_kw=A('futsu', **AOUT)), 0.0),
   ('5 ついてくる', dict(glow=1.0, mood='nise', eve_kw=E('uttori', **STEP), adamo_kw=A('futsu', **AOUT), gtext=[('ついてくるのである', 0.12)]), 0.0),
-  ('6 そんな色？', dict(glow=0.9, mood='nise', atext='……これ、ゴッドン？', eve_kw=E('futsu', **STEP), adamo_kw=A('konwaku', **AIN)), 0.0),
+  ('6 これ、ゴッドン？', dict(glow=0.9, mood='nise', atext='……これ、ゴッドン？', eve_kw=E('futsu', **STEP), adamo_kw=A('konwaku', **AIN)), 0.0),
   ('7 さあね', dict(glow=0.6, mood='nise', eve_kw=E('odoroki', **STEP), adamo_kw=A('konwaku', **AIN), gtext=[('……さあね', 0.12)]), 0.0),
   ('8 いまの、だれ？', dict(etext='……いまの、だれ？', eve_kw=E('akire', **STEP), adamo_kw=A('konwaku', **AIN)), 0.85),
 ]
