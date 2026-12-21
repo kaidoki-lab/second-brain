@@ -29,7 +29,7 @@ def put_tail(im, t=0.0):
     e = TAIL20[0]
     if e <= 0.001: return
     d = (1 - e) * 0.40                                                    # 川の中を右へ、にゅるっと引っこむ（頭は右の画面の外）
-    xy = [(x + d, 0.965 + 0.008 * math.sin(t * 3 + k * 0.9)) for k, x in enumerate((1.25, 1.15, 1.05, 0.95, 0.86, 0.78, 0.71, 0.65))]
+    xy = [(x + d, RIVER20['y'] + 0.005 * math.sin(t * 3 + k * 0.9)) for k, x in enumerate((1.25, 1.15, 1.05, 0.95, 0.86, 0.78, 0.71, 0.65))]
     L = Image.new('RGBA', (FW * 2, FH))                                  # 頭が右の画面の外なので、右にのばした板に描いて切りとる
     put_snake(L, head=xy[0], pts=[(x * FW, y * FH) for x, y in xy], expr='futsu')
     im.alpha_composite(L.crop((0, 0, FW, FH)))
@@ -49,8 +49,8 @@ def put_nise(im, g, t=0.0):
 # ---- 川のほとり（2026-12-21 まろさん「いわかげという同じ場所とわかるところに川を流す」→ OK）
 # 楽園から流れ出る川（創世記2章10節）が荒れ地を細く通っている。岩かげから少し歩いたところ。遠くに岩かげが小さく見える
 RIVER = Image.open(os.path.join(PARTS, 'prop_river.png')).convert('RGBA')
-Z20 = (2.0, 0.50, 0.78)
-RIVER20 = dict(y=0.945, w=1.45, x=0.50)          # 川の真ん中の高さ、はば（画面の割合）、真ん中のx
+Z20 = (2.0, 0.50, 0.80)             # 足もとを少し上に（川を太く見せるため、2026-12-21 まろさん「かわほっそいな」）
+RIVER20 = dict(y=0.765, w=1.9, x=0.45, sy=1.8)   # sy：たてにのばして、川を太く          # 川の真ん中の高さ、はば（画面の割合）、真ん中のx
 FARROCK20 = dict(x=0.16, feet=0.452, h=0.055)      # 遠くの岩かげ（地平線の近く）
 def graded(L):
     """板（RGBA）に夕方の色をかける。すきとおりは残す"""
@@ -61,7 +61,7 @@ def put_place(im):
     a = np.array(rk).astype(np.float32); a[..., :3] = a[..., :3] * 0.75 + np.array([205, 170, 150]) * 0.25   # 遠いので少しかすむ
     rk = graded(Image.fromarray(a.astype(np.uint8)))
     im.alpha_composite(rk, (int(FW * r['x'] - w / 2), int(FH * r['feet'] - h)))
-    v = RIVER20; w = FW * v['w']; h = RIVER.height * w / RIVER.width
+    v = RIVER20; w = FW * v['w']; h = RIVER.height * w / RIVER.width * v.get('sy', 1.0)
     rv = graded(RIVER.resize((int(w), int(h)), Image.LANCZOS))
     pad = Image.new('RGBA', (FW * 3, FH * 2)); pad.alpha_composite(rv, (int(FW + FW * v['x'] - w / 2), int(FH * v['y'] - h / 2)))
     im.alpha_composite(pad.crop((FW, 0, FW * 2, FH)))
@@ -71,12 +71,16 @@ def compose20(evening=0.7, tail=0.0, **kw):
     gt = kw.pop('gtext', None); gs = kw.pop('gsize', 0.075)
     ROCK_ON[0] = False                                                   # 岩かげは遠くに小さく（put_place）
     k0 = {x: v for x, v in kw.items() if x not in ('atext', 'etext')}
-    im = compose19(**dict(k0, glow=0.0))                                 # ゴッドンの光は使わない（ゴッドンは出ない）
-    put_place(im)
-    if any(kw.get(x) for x in ('atext', 'etext')):                       # フキダシは、岩と川の上に
+    g0 = dict(k0, glow=0.0)
+    im = compose19(**g0)                                                 # ゴッドンの光は使わない（ゴッドンは出ない）
+    # 川はふたりのうしろ（ふたりは手前の岸に立つ）：ふたりのいない画に川と岩をおいて、ふたりを上に重ねる
+    no = compose19(**dict(g0, eve_kw=dict(g0['eve_kw'], dx=3.0), adamo_kw=dict(g0['adamo_kw'], dx=3.0)))
+    who = Image.fromarray((np.abs(np.array(im.convert('RGB')).astype(np.int16) - np.array(no.convert('RGB')).astype(np.int16)).sum(2) > 18).astype(np.uint8) * 255)
+    who = who.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.0))
+    put_place(no); no.paste(im, (0, 0), who); im = no
+    if any(kw.get(x) for x in ('atext', 'etext')):                       # フキダシは、いちばん上に
         full = compose19(**dict(kw, glow=0.0))
-        b = np.array(full.convert('RGB')).astype(np.int16)
-        b0 = compose19(**dict(k0, glow=0.0)); a0 = np.array(b0.convert('RGB')).astype(np.int16)
+        b = np.array(full.convert('RGB')).astype(np.int16); a0 = np.array(compose19(**g0).convert('RGB')).astype(np.int16)
         m = Image.fromarray(((np.abs(a0 - b).sum(2) > 24)).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(5))
         im.paste(full, (0, 0), m)
     if kw.get('mood') == 'nise': put_nise(im, kw.get('glow', 0.0), kw.get('t', 0.0))
