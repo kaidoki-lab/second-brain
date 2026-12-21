@@ -1,7 +1,7 @@
 """20話目「にせの光」の絵（夕方の岩かげの前）。19話目の ep19_render.py を使う。
 使い方: python ep20_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
   イヴルがひとりで空を見る → 緑っぽい光（ヘビのにせもの）→ 「らくえんに、もどしてやるのである」→ アダモ「そんな色だったっけ？」
-  → 「……さあね」→ 光がぷつっと消えて、川の中でヘビのしっぽが右へ引っこむ
+  → 「……さあね」→ 光がぷつっと消える。ふたりのうしろの川を、ヘビがわざとらしくながれていく（ふたりは気がつかない）
   場所は岩かげから少し歩いた川のほとり（遠くに岩かげ）。v3（2026-12-21）
 """
 import os, sys, math
@@ -23,16 +23,16 @@ def grade(im):
 # ---- にせの光：ヘビの色（緑っぽい）。ゴッドンの光とまちがえそうで、少しちがう
 MOODS['nise'] = dict(MOODS['heijou'], col=(170, 235, 140))
 
-# ---- ヘビのしっぽ：岩の上（画面の上のはし）から、しっぽだけ垂れている。頭は画面の外
-TAIL20 = [0.0]                          # 1＝垂れている、0＝引っこんだ
-def put_tail(im, t=0.0):
-    e = TAIL20[0]
-    if e <= 0.001: return
-    d = (1 - e) * 0.40                                                    # 川の中を右へ、にゅるっと引っこむ（頭は右の画面の外）
-    xy = [(x + d, RIVER20['y'] + 0.005 * math.sin(t * 3 + k * 0.9)) for k, x in enumerate((1.25, 1.15, 1.05, 0.95, 0.86, 0.78, 0.71, 0.65))]
-    L = Image.new('RGBA', (FW * 2, FH))                                  # 頭が右の画面の外なので、右にのばした板に描いて切りとる
-    put_snake(L, head=xy[0], pts=[(x * FW, y * FH) for x, y in xy], expr='futsu')
-    im.alpha_composite(L.crop((0, 0, FW, FH)))
+# ---- ヘビが川をながれていく（8）：ふたりは気がつかない。わざとらしくていい（2026-12-21 まろさん）
+FLOAT20 = [None]                        # ヘビの頭のx（画面の割合）。None＝いない
+def put_float(im, t=0.0):
+    hx = FLOAT20[0]
+    if hx is None: return
+    y = RIVER20['y'] + 0.01
+    xy = [(hx - 0.075 * k, y + 0.010 * math.sin(t * 2.5 + k * 1.1)) for k in range(8)]       # 頭が右、体は左へ。ぷかぷか
+    L = Image.new('RGBA', (FW * 3, FH))
+    put_snake(L, head=xy[0], pts=[((x + 1) * FW, yy * FH) for x, yy in xy], expr='futsu', head_rot=-6 + 4 * math.sin(t * 2))
+    im.alpha_composite(graded(L.crop((FW, 0, FW * 2, FH))))
 
 # ---- にせの光：空から緑っぽい光。文字も緑（夕方の色をかけたあとに描く）
 def put_nise(im, g, t=0.0):
@@ -65,9 +65,11 @@ def put_place(im):
     rv = graded(RIVER.resize((int(w), int(h)), Image.LANCZOS))
     pad = Image.new('RGBA', (FW * 3, FH * 2)); pad.alpha_composite(rv, (int(FW + FW * v['x'] - w / 2), int(FH * v['y'] - h / 2)))
     im.alpha_composite(pad.crop((FW, 0, FW * 2, FH)))
+    put_float(im, T20[0])
 
-def compose20(evening=0.7, tail=0.0, **kw):
-    EVENING[0] = evening; TAIL20[0] = tail
+T20 = [0.0]
+def compose20(evening=0.7, tail=None, **kw):
+    EVENING[0] = evening; FLOAT20[0] = tail; T20[0] = kw.get('t', 0.0)
     gt = kw.pop('gtext', None); gs = kw.pop('gsize', 0.075)
     ROCK_ON[0] = False                                                   # 岩かげは遠くに小さく（put_place）
     k0 = {x: v for x, v in kw.items() if x not in ('atext', 'etext')}
@@ -84,7 +86,6 @@ def compose20(evening=0.7, tail=0.0, **kw):
         m = Image.fromarray(((np.abs(a0 - b).sum(2) > 24)).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(5))
         im.paste(full, (0, 0), m)
     if kw.get('mood') == 'nise': put_nise(im, kw.get('glow', 0.0), kw.get('t', 0.0))
-    put_tail(im, kw.get('t', 0.0))
     if gt: god_text(im, gt, kw.get('mood', 'heijou'), size=gs, t=kw.get('t', 0.0))
     return im
 
@@ -95,14 +96,14 @@ AIN = dict(dx=-0.02)                                                   # 横か�
 PRAY = dict(armR=(-60, 95, 0), armL=(-60, 95, 0))                      # 両手をあわせる
 STEP = dict(dx=0.05)
 BEATS20 = [
-  ('1 らくえん', dict(etext='……らくえん、いまごろどうなってるのかな', eve_kw=E('futsu', tilt=-6), adamo_kw=A('futsu', **AOUT)), 0.0),
-  ('2 光（緑）', dict(glow=0.7, mood='nise', eve_kw=E('odoroki'), adamo_kw=A('futsu', **AOUT)), 0.0),
-  ('3 もどしてやる', dict(glow=1.0, mood='nise', eve_kw=E('odoroki'), adamo_kw=A('futsu', **AOUT), gtext=[('イヴルよ……らくえんに、', 0.09), ('もどしてやるのである', 0.15)], gsize=0.06), 0.0),
-  ('4 ほんとう！？', dict(glow=1.0, mood='nise', etext='ほんとう！？', eve_kw=E('warai', **PRAY), adamo_kw=A('futsu', **AOUT)), 0.0),
-  ('5 ついてくる', dict(glow=1.0, mood='nise', eve_kw=E('uttori', **STEP), adamo_kw=A('futsu', **AOUT), gtext=[('ついてくるのである', 0.12)]), 0.0),
-  ('6 これ、ゴッドン？', dict(glow=0.9, mood='nise', atext='……これ、ゴッドン？', eve_kw=E('futsu', **STEP), adamo_kw=A('konwaku', **AIN)), 0.0),
-  ('7 さあね', dict(glow=0.6, mood='nise', eve_kw=E('odoroki', **STEP), adamo_kw=A('konwaku', **AIN), gtext=[('……さあね', 0.12)]), 0.0),
-  ('8 いまの、だれ？', dict(etext='……いまの、だれ？', eve_kw=E('akire', **STEP), adamo_kw=A('konwaku', **AIN)), 0.85),
+  ('1 らくえん', dict(etext='……らくえん、いまごろどうなってるのかな', eve_kw=E('futsu', tilt=-6), adamo_kw=A('futsu', **AOUT)), None),
+  ('2 光（緑）', dict(glow=0.7, mood='nise', eve_kw=E('odoroki'), adamo_kw=A('futsu', **AOUT)), None),
+  ('3 もどしてやる', dict(glow=1.0, mood='nise', eve_kw=E('odoroki'), adamo_kw=A('futsu', **AOUT), gtext=[('イヴルよ……らくえんに、', 0.09), ('もどしてやるのである', 0.15)], gsize=0.06), None),
+  ('4 ほんとう！？', dict(glow=1.0, mood='nise', etext='ほんとう！？', eve_kw=E('warai', **PRAY), adamo_kw=A('futsu', **AOUT)), None),
+  ('5 ついてくる', dict(glow=1.0, mood='nise', eve_kw=E('uttori', **STEP), adamo_kw=A('futsu', **AOUT), gtext=[('ついてくるのである', 0.12)]), None),
+  ('6 これ、ゴッドン？', dict(glow=0.9, mood='nise', atext='……これ、ゴッドン？', eve_kw=E('futsu', **STEP), adamo_kw=A('konwaku', **AIN)), None),
+  ('7 さあね', dict(glow=0.6, mood='nise', eve_kw=E('odoroki', **STEP), adamo_kw=A('konwaku', **AIN), gtext=[('……さあね', 0.12)]), None),
+  ('8 いまの、だれ？', dict(etext='……いまの、だれ？', eve_kw=E('akire', tilt=-6, **STEP), adamo_kw=A('konwaku', **AIN)), 0.94),   # うしろの川をヘビがながれていく。ふたりは空を見ていて気がつかない
 ]
 
 if __name__ == '__main__':
