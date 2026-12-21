@@ -1,7 +1,8 @@
 """20話目「にせの光」の絵（夕方の岩かげの前）。19話目の ep19_render.py を使う。
 使い方: python ep20_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
   イヴルがひとりで空を見る → 緑っぽい光（ヘビのにせもの）→ 「らくえんに、もどしてやるのである」→ アダモ「そんな色だったっけ？」
-  → 「……さあね」→ 光がぷつっと消えて、岩の上でヘビのしっぽが引っこむ
+  → 「……さあね」→ 光がぷつっと消えて、川の中でヘビのしっぽが右へ引っこむ
+  場所は岩かげから少し歩いた川のほとり（遠くに岩かげ）。v3（2026-12-21）
 """
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,11 +28,11 @@ TAIL20 = [0.0]                          # 1＝垂れている、0＝引っこん
 def put_tail(im, t=0.0):
     e = TAIL20[0]
     if e <= 0.001: return
-    d = (1 - e) * 0.32
-    xy = [(0.20 + 0.010 * math.sin(t * 3 + k * 0.8) * k / 7, y - d) for k, y in enumerate((-0.30, -0.20, -0.10, -0.02, 0.06, 0.13, 0.19, 0.24))]
-    L = Image.new('RGBA', (FW, FH * 2))                                  # 頭が画面の上の外なので、上にのばした板に描いて切りとる
-    put_snake(L, head=xy[0], pts=[(x * FW, (y + 1) * FH) for x, y in xy], expr='futsu')
-    im.alpha_composite(L.crop((0, FH, FW, FH * 2)))
+    d = (1 - e) * 0.40                                                    # 川の中を右へ、にゅるっと引っこむ（頭は右の画面の外）
+    xy = [(x + d, 0.965 + 0.008 * math.sin(t * 3 + k * 0.9)) for k, x in enumerate((1.25, 1.15, 1.05, 0.95, 0.86, 0.78, 0.71, 0.65))]
+    L = Image.new('RGBA', (FW * 2, FH))                                  # 頭が右の画面の外なので、右にのばした板に描いて切りとる
+    put_snake(L, head=xy[0], pts=[(x * FW, y * FH) for x, y in xy], expr='futsu')
+    im.alpha_composite(L.crop((0, 0, FW, FH)))
 
 # ---- にせの光：空から緑っぽい光。文字も緑（夕方の色をかけたあとに描く）
 def put_nise(im, g, t=0.0):
@@ -45,17 +46,46 @@ def put_nise(im, g, t=0.0):
         d.ellipse((FW * 0.5 - r, -r * 0.9, FW * 0.5 + r, r * 0.9), fill=(170, 245, 150, int(40 * g)))
     im.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.05)))
 
+# ---- 川のほとり（2026-12-21 まろさん「いわかげという同じ場所とわかるところに川を流す」→ OK）
+# 楽園から流れ出る川（創世記2章10節）が荒れ地を細く通っている。岩かげから少し歩いたところ。遠くに岩かげが小さく見える
+RIVER = Image.open(os.path.join(PARTS, 'prop_river.png')).convert('RGBA')
+Z20 = (2.0, 0.50, 0.78)
+RIVER20 = dict(y=0.945, w=1.45, x=0.50)          # 川の真ん中の高さ、はば（画面の割合）、真ん中のx
+FARROCK20 = dict(x=0.16, feet=0.452, h=0.055)      # 遠くの岩かげ（地平線の近く）
+def graded(L):
+    """板（RGBA）に夕方の色をかける。すきとおりは残す"""
+    a = L.split()[3]; g = grade(L.convert('RGB')).convert('RGBA'); g.putalpha(a); return g
+def put_place(im):
+    r = FARROCK20; h = FH * r['h']; w = ROCK.width * h / ROCK.height
+    rk = ROCK.resize((int(w), int(h)), Image.LANCZOS)
+    a = np.array(rk).astype(np.float32); a[..., :3] = a[..., :3] * 0.75 + np.array([205, 170, 150]) * 0.25   # 遠いので少しかすむ
+    rk = graded(Image.fromarray(a.astype(np.uint8)))
+    im.alpha_composite(rk, (int(FW * r['x'] - w / 2), int(FH * r['feet'] - h)))
+    v = RIVER20; w = FW * v['w']; h = RIVER.height * w / RIVER.width
+    rv = graded(RIVER.resize((int(w), int(h)), Image.LANCZOS))
+    pad = Image.new('RGBA', (FW * 3, FH * 2)); pad.alpha_composite(rv, (int(FW + FW * v['x'] - w / 2), int(FH * v['y'] - h / 2)))
+    im.alpha_composite(pad.crop((FW, 0, FW * 2, FH)))
+
 def compose20(evening=0.7, tail=0.0, **kw):
     EVENING[0] = evening; TAIL20[0] = tail
     gt = kw.pop('gtext', None); gs = kw.pop('gsize', 0.075)
-    im = compose19(**dict(kw, glow=0.0))                                 # ゴッドンの光は使わない（ゴッドンは出ない）
+    ROCK_ON[0] = False                                                   # 岩かげは遠くに小さく（put_place）
+    k0 = {x: v for x, v in kw.items() if x not in ('atext', 'etext')}
+    im = compose19(**dict(k0, glow=0.0))                                 # ゴッドンの光は使わない（ゴッドンは出ない）
+    put_place(im)
+    if any(kw.get(x) for x in ('atext', 'etext')):                       # フキダシは、岩と川の上に
+        full = compose19(**dict(kw, glow=0.0))
+        b = np.array(full.convert('RGB')).astype(np.int16)
+        b0 = compose19(**dict(k0, glow=0.0)); a0 = np.array(b0.convert('RGB')).astype(np.int16)
+        m = Image.fromarray(((np.abs(a0 - b).sum(2) > 24)).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(5))
+        im.paste(full, (0, 0), m)
     if kw.get('mood') == 'nise': put_nise(im, kw.get('glow', 0.0), kw.get('t', 0.0))
     put_tail(im, kw.get('t', 0.0))
     if gt: god_text(im, gt, kw.get('mood', 'heijou'), size=gs, t=kw.get('t', 0.0))
     return im
 
 # ---- 20話目の静止画 ----
-def G20(glow=0.0, mood='heijou', **k): return dict(zoom=Z18, t=1.0, glow=glow, mood=mood, **k)
+def G20(glow=0.0, mood='heijou', **k): return dict(zoom=Z20, t=1.0, glow=glow, mood=mood, **k)
 AOUT = dict(dx=3.0)                                                    # アダモはまだいない
 AIN = dict(dx=-0.02)                                                   # 横から来た
 PRAY = dict(armR=(-60, 95, 0), armL=(-60, 95, 0))                      # 両手をあわせる
@@ -78,7 +108,7 @@ if __name__ == '__main__':
     shots = []
     for k, (name, kw, tail) in enumerate(BEATS20):
         if sel is not None and k not in sel: continue
-        set14(D=dict(doll=None), NI=0.0, MO=0.0); DOLL16.update(DOLL18, x=0.93); set16(dict(mode='on', rot=0.0), 0.0, False); NECK17[0] = 1.0
+        set14(D=dict(doll=None), NI=0.0, MO=0.0); DOLL16.update(x=1.5); set16(dict(mode='on', rot=0.0), 0.0, False); NECK17[0] = 1.0
         KIDS.clear(); BURST[0] = None; TURNIP18[0] = None; SHEEP18.clear(); BEAM19[0] = None; SPARK19[0] = None
         im = compose20(tail=tail, **G20(**kw)).convert('RGB')
         im.save(os.path.join(OUT, f'beat_{k:02d}.png')); shots.append((name, im)); print(name, flush=True)
