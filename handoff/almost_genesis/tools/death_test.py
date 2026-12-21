@@ -131,7 +131,15 @@ def fade(x, a, b):
     if na: e[:na] = np.linspace(0, 1, na)
     if nb: e[-nb:] = np.linspace(1, 0, nb)
     return x * e
-def koro(seed): return sweep(300, 160, 0.12, 0.14, decay=0.06) + np.pad(fade(noise(0.08, 0.12, lp=0.2, seed=seed), 0.005, 0.06), (0, int(SR * 0.04)))
+def koro(seed):
+    """ころ、ころっ：土のかたまりが軽くころがる音（2026-12-21 まろさん「コロってよりもバシっにきこえるからかえたい」→ 木のような、こもった小さな音を3つ）"""
+    out = np.zeros(int(SR * 0.45)); rng = np.random.default_rng(seed)
+    for t0, g in ((0.0, 1.0), (0.13, 0.55), (0.24, 0.3)):
+        f = 420 + 60 * rng.random()
+        x = tone(f, 0.12, 0.10 * g, attack=0.004, decay=0.035); y = tone(f * 1.52, 0.08, 0.04 * g, attack=0.003, decay=0.02); x[:len(y)] += y
+        x = np.convolve(x, np.ones(12) / 12, 'same')                      # こもらせる
+        i = int(SR * t0); out[i:i + len(x)] += x
+    return out
 def make_audio(path):
     L = int(SR * END); mix = np.zeros(L)
     def put(x, t, g=1.0):
