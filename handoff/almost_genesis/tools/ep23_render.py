@@ -56,7 +56,7 @@ def setup23(kids, sheep=None, mee=None):
     DOLL16.update(DOLL23); set16(HEAD_OFF, 0.0, False); NECK17[0] = 0.0
     KIDS.clear(); KIDS.update(kids); BURST[0] = None; SHEEP17.clear(); SHEEP17.update(sheep or {}); TURNIP18[0] = None
     FIELD[0] = 1.0; SPROUTS[:] = [(x, 1.0) for x in (0.30, 0.56, 0.64)]; DIRT[:] = []; MEE[0] = mee; DOLL_ON[0] = True; EATEN17[0] = None
-def compose23(kids, sheep=None, mee=None, ktext=None, btext=None, shadow=False, zoom=1.0, zc=(0.55, 0.82), log=(), t=1.0, dark=0.45):
+def compose23(kids, sheep=None, mee=None, ktext=None, btext=None, shadow=False, zoom=1.0, zc=(0.55, 0.82), log=(), t=1.0, dark=0.45, type_on=False):
     setup23(kids, sheep, mee)
     set14(D=dict(doll=None), NI=0.0, MO=0.0)
     KID_IMG['K'] = kain_img(dark)                                       # カインコの黒さ（2026-12-22 まろさん「最初はくろくなくてもいいかも うす黒くして」）
@@ -72,7 +72,7 @@ def compose23(kids, sheep=None, mee=None, ktext=None, btext=None, shadow=False, 
     if ktext: kid_balloon(im, 'K', ktext)
     if btext: kid_balloon(im, 'B', btext)
     im = crop_zoom(im, zoom, *zc)
-    return log23(im, t, list(log), type_on=False)
+    return log23(im, t, list(log), type_on=type_on)
 
 # ---- 23話目の静止画 ----
 K23 = dict(x=0.30, feet=0.975); B23 = dict(x=0.62, feet=0.965)
