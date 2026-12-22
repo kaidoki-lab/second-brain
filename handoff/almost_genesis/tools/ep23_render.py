@@ -31,6 +31,25 @@ def log23(im, t, lines, rows=3, type_on=True):
         d.text((x0 + lh * 0.3 + d.textlength(tag, font=f), y), msg[:n], font=f, fill=(240, 240, 240, 255), anchor='ls')
     return Image.alpha_composite(im.convert('RGBA'), L)
 
+# ---- 葛藤：黒がゆれる（2026-12-22 まろさん「葛藤を表現したい」→「黒がゆれる」）
+# dark=(うすい黒の量, 足もとからのぼる黒の高さ 0〜1)。アベルンがやさしいと黒が引き、また足もとから黒がのぼってくる
+_DK2 = {}
+def dark_rise(base, rise):
+    q = (round(base * 40) / 40, round(rise * 40) / 40)
+    if q not in _DK2:
+        a = np.array(_K0.convert('RGBA')).astype(np.float32); H = a.shape[0]
+        al = a[..., 3] > 10; rows = np.where(al.any(1))[0]; y0, y1 = (rows[0], rows[-1]) if len(rows) else (0, H)
+        yy = (y1 - np.arange(H)) / max(1, y1 - y0)                          # 足もと 0 → 頭 1
+        edge = 0.08; m = np.clip((q[1] - yy) / edge + 0.5, 0, 1); m = m * m * (3 - 2 * m)
+        wob = 0.5 + 0.5 * np.sin(np.arange(a.shape[1]) * 0.05)[None, :] * 0   # (横のゆらぎは動画で)
+        d = (q[0] + (1 - q[0]) * m)[:, None] + wob * 0
+        ink = np.array([12, 10, 14], np.float32)
+        a[..., :3] = a[..., :3] * (1 - d[..., None]) + ink * d[..., None]
+        _DK2[q] = Image.fromarray(a.astype(np.uint8), 'RGBA')
+    return _DK2[q]
+def kain_img(dark):
+    return dark_rise(*dark) if isinstance(dark, tuple) else dark_kid(dark)
+
 DOLL23 = dict(x=0.74, feet=0.935)
 HEAD_OFF = dict(mode='off', x=0.80, y=0.96, rot=-100)                  # 22話目で落ちた首（地面のまま）
 def setup23(kids, sheep=None, mee=None):
@@ -40,7 +59,7 @@ def setup23(kids, sheep=None, mee=None):
 def compose23(kids, sheep=None, mee=None, ktext=None, btext=None, shadow=False, zoom=1.0, zc=(0.55, 0.82), log=(), t=1.0, dark=0.45):
     setup23(kids, sheep, mee)
     set14(D=dict(doll=None), NI=0.0, MO=0.0)
-    KID_IMG['K'] = dark_kid(dark)                                       # カインコの黒さ（2026-12-22 まろさん「最初はくろくなくてもいいかも うす黒くして」）
+    KID_IMG['K'] = kain_img(dark)                                       # カインコの黒さ（2026-12-22 まろさん「最初はくろくなくてもいいかも うす黒くして」）
     if shadow:                                                          # 影絵：白い背景に、キャラだけ黒い影
         compose17(zoom=Z17, t=t, glow=0.0, mood='heijou')               # KID_LAST などをそろえるため
         im = Image.new('RGBA', (FW, FH), (250, 248, 244, 255)); L = Image.new('RGBA', im.size)
@@ -61,11 +80,11 @@ K23c = dict(x=0.33, feet=0.975); B23c = dict(x=0.56, feet=0.965)        # 畑の
 SH23 = dict(x=0.90, feet=0.985, flip=False)                            # 羊（右、左向き）
 LOG23 = [(0.0, 'Kainko', '> Aberun'), (0.0, 'SYSTEM', 'Aberun : Delete')]
 BEATS23 = [
-  ('1 昼の畑', dict(kids=dict(K=dict(K23, rot=-4), B=dict(x=1.02, feet=0.965, rot=4)), sheep=dict(SH23, x=1.12))),
-  ('2 カインコ？', dict(kids=dict(K=dict(K23, rot=-4), B=dict(B23, rot=8)), sheep=SH23, btext='……カインコ？')),
-  ('3 はたけ、いこう', dict(kids=dict(K=dict(K23, rot=6), B=dict(B23, rot=2)), sheep=SH23, ktext='……はたけ、いこう')),
-  ('4 てつだう', dict(kids=dict(K=K23c, B=dict(B23c, rot=-4)), sheep=SH23, btext='カブ、またつくろうよ')),
-  ('5 ぼくも、てつだう メェ', dict(btext='ぼくも、てつだう', kids=dict(K=dict(K23c, rot=-2), B=B23c), sheep=SH23, mee=(0.90, 0.81))),
+  ('1 昼の畑', dict(dark=(0.40, 0.0), kids=dict(K=dict(K23, rot=-4), B=dict(x=1.02, feet=0.965, rot=4)), sheep=dict(SH23, x=1.12))),
+  ('2 カインコ？', dict(dark=(0.40, 0.35), kids=dict(K=dict(K23, rot=-4), B=dict(B23, rot=8)), sheep=SH23, btext='……カインコ？')),
+  ('3 はたけ、いこう', dict(dark=(0.40, 0.75), kids=dict(K=dict(K23, rot=6), B=dict(B23, rot=2)), sheep=SH23, ktext='……はたけ、いこう')),
+  ('4 黒が引く', dict(dark=(0.12, 0.0), kids=dict(K=K23c, B=dict(B23c, rot=-4)), sheep=SH23, btext='カブ、またつくろうよ')),
+  ('5 また黒がのぼる', dict(dark=(0.12, 0.55), btext='ぼくも、てつだう', kids=dict(K=dict(K23c, rot=-2), B=B23c), sheep=SH23, mee=(0.90, 0.81))),
   ('6 影絵', dict(dark=1.0, kids=dict(K=dict(K23c, x=0.36, rot=-16), B=dict(B23c, x=0.56, rot=-70, feet=0.99)), shadow=True, zoom=1.35, zc=(0.46, 0.78), log=LOG23)),
   ('7 いない', dict(dark=1.0, kids=dict(K=dict(K23c, rot=-6)), sheep=dict(SH23, x=0.84), log=LOG23 + [(0.0, 'SYSTEM', 'Aberun : not found')])),
   ('8 ひとり', dict(dark=1.0, kids=dict(K=dict(K23c, x=0.34, rot=-6)), sheep=dict(SH23, x=0.84))),
