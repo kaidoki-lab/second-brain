@@ -37,10 +37,10 @@ def setup23(kids, sheep=None, mee=None):
     DOLL16.update(DOLL23); set16(HEAD_OFF, 0.0, False); NECK17[0] = 0.0
     KIDS.clear(); KIDS.update(kids); BURST[0] = None; SHEEP17.clear(); SHEEP17.update(sheep or {}); TURNIP18[0] = None
     FIELD[0] = 1.0; SPROUTS[:] = [(x, 1.0) for x in (0.30, 0.56, 0.64)]; DIRT[:] = []; MEE[0] = mee; DOLL_ON[0] = True; EATEN17[0] = None
-def compose23(kids, sheep=None, mee=None, ktext=None, btext=None, shadow=False, zoom=1.0, zc=(0.55, 0.82), log=(), t=1.0, dark=1.0):
+def compose23(kids, sheep=None, mee=None, ktext=None, btext=None, shadow=False, zoom=1.0, zc=(0.55, 0.82), log=(), t=1.0, dark=0.45):
     setup23(kids, sheep, mee)
     set14(D=dict(doll=None), NI=0.0, MO=0.0)
-    KID_IMG['K'] = dark_kid(dark)                                       # カインコは22話目から黒いまま
+    KID_IMG['K'] = dark_kid(dark)                                       # カインコの黒さ（2026-12-22 まろさん「最初はくろくなくてもいいかも うす黒くして」）
     if shadow:                                                          # 影絵：白い背景に、キャラだけ黒い影
         compose17(zoom=Z17, t=t, glow=0.0, mood='heijou')               # KID_LAST などをそろえるため
         im = Image.new('RGBA', (FW, FH), (250, 248, 244, 255)); L = Image.new('RGBA', im.size)
@@ -66,9 +66,9 @@ BEATS23 = [
   ('3 はたけ、いこう', dict(kids=dict(K=dict(K23, rot=6), B=dict(B23, rot=2)), sheep=SH23, ktext='……はたけ、いこう')),
   ('4 てつだう', dict(kids=dict(K=K23c, B=dict(B23c, rot=-4)), sheep=SH23, btext='カブ、またつくろうよ')),
   ('5 ぼくも、てつだう メェ', dict(btext='ぼくも、てつだう', kids=dict(K=dict(K23c, rot=-2), B=B23c), sheep=SH23, mee=(0.90, 0.81))),
-  ('6 影絵', dict(kids=dict(K=dict(K23c, x=0.36, rot=-16), B=dict(B23c, x=0.56, rot=-70, feet=0.99)), shadow=True, zoom=1.35, zc=(0.46, 0.78), log=LOG23)),
-  ('7 いない', dict(kids=dict(K=dict(K23c, rot=-6)), sheep=dict(SH23, x=0.84), log=LOG23 + [(0.0, 'SYSTEM', 'Aberun : not found')])),
-  ('8 ひとり', dict(kids=dict(K=dict(K23c, x=0.34, rot=-6)), sheep=dict(SH23, x=0.84))),
+  ('6 影絵', dict(dark=1.0, kids=dict(K=dict(K23c, x=0.36, rot=-16), B=dict(B23c, x=0.56, rot=-70, feet=0.99)), shadow=True, zoom=1.35, zc=(0.46, 0.78), log=LOG23)),
+  ('7 いない', dict(dark=1.0, kids=dict(K=dict(K23c, rot=-6)), sheep=dict(SH23, x=0.84), log=LOG23 + [(0.0, 'SYSTEM', 'Aberun : not found')])),
+  ('8 ひとり', dict(dark=1.0, kids=dict(K=dict(K23c, x=0.34, rot=-6)), sheep=dict(SH23, x=0.84))),
 ]
 
 if __name__ == '__main__':
