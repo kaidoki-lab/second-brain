@@ -31,6 +31,7 @@ DOWN = (3.2, 4.4); MOVE1 = (8.4, 9.2); MOVE2 = (13.2, 13.8); UP = (18.0, 19.0)  
 GRIP = (19.2, 19.8)                    # カブをぎゅっ
 GLOW = (20.8, 21.8); GLOW_OFF = (30.0, 31.0)
 TURN = (28.2, 28.8)                    # 空に背をむける
+THROW = (31.3, 32.0)                   # カブをなげる（人形の首にあたる）
 FALL = (32.0, 32.6)                    # 泥人形の首がころっ
 DON_T = 34.4
 BGM_TAIL = 3.0
@@ -72,12 +73,25 @@ def hang_at(t):
     if MOVE1[0] <= t < MOVE2[0]: expr = 'futsu'
     if VO['03'] <= t: expr = 'oowarai'
     return dict(x=x, y=y, expr=expr, head_rot=(10 if MOVE1[0] <= t < MOVE2[0] else 0) + 3 * math.sin(t * 1.6))
+def dark_at(t):                       # ヘビの話を聞くたびに、少しずつ黒く（せりふのあいだに0.25ずつ）
+    d = 0.0
+    for k in ('01', '02', '03'):
+        u = lin(t, VO[k] + 0.3, VO[k] + VLEN[k] * SPEED + 0.6); d += u * u * (3 - 2 * u)
+    return d / 3
 def kid_at(t):
     talk = env(KENV, t)
     g = lin(t, *GRIP); tr = lin(t, *TURN)
     rot = -4 - 6 * g + 18 * (tr * tr * (3 - 2 * tr)) * (1 - 0.5 * lin(t, FALL[0] - 0.6, FALL[0])) + 1.0 * math.sin(t * 1.4)
+    rot += -10 * win(t, THROW[0] - 0.4, THROW[0], 0.3) + 14 * win(t, THROW[0], 99, 0.2)            # ふりかぶって、なげる
     return dict(K22, rot=rot, sy=1 - 0.03 * g + 0.02 * talk)
 def turnip_at(t):
+    if t >= THROW[0]:
+        nx, ny, nh = doll_neck(); hx, hy = nx / FW, (ny + nh * 0.35) / FH
+        if t < THROW[1]:                                                      # 弧をえがいて首へ
+            u = lin(t, *THROW); x0, y0, _ = TN22G
+            return (x0 + (hx - x0) * u, y0 + (hy - y0) * u - 0.12 * 4 * u * (1 - u), 26 + 540 * u)
+        u = lin(t, THROW[1], THROW[1] + 0.7)                                  # はねかえって地面へ
+        return (hx + (0.66 - hx) * u, hy + (0.955 - hy) * u - 0.05 * 4 * u * (1 - u) * (1 - u), 566 + 300 * u if u < 1 else 140)
     g = lin(t, *GRIP); g = g * g * (3 - 2 * g)
     return tuple(a + (b - a) * g for a, b in zip(TN22, TN22G))
 def head_at(t):
@@ -96,7 +110,7 @@ def make_frame(n):
     for t0, t1, k in GTEXTS:
         if t0 <= t < t1: gt = GT[k][0]
     god = key([(GLOW[0], 0.0), (GLOW[1], 1.0), (GLOW_OFF[0], 1.0), (GLOW_OFF[1], 0.0)], t) if GLOW[0] <= t < GLOW_OFF[1] else 0.0
-    im = compose22(hang=hang_at(t), stext=tx.get('S'), ktext=tx.get('K'), god=god, gtext=gt, t=t).convert('RGBA')
+    im = compose22(hang=hang_at(t), stext=tx.get('S'), ktext=tx.get('K'), god=god, gtext=gt, t=t, dark=dark_at(t)).convert('RGBA')
     if t < FADE_IN:
         im = Image.blend(Image.new('RGB', im.size, 'black'), im.convert('RGB'), t / FADE_IN)
     im.convert('RGB').save(os.path.join(OUTDIR, 'frames', f'{n:04d}.png'))
@@ -129,6 +143,8 @@ def make_audio(path):
     put(fade(noise(0.12, 0.04, lp=0.25, seed=33), 0.005, 0.08), GRIP[0])                          # ぎゅっ
     put(fade(sweep(300, 1200, 1.0, 0.03), 0.3, 0.4), GLOW[0])                                     # キーン（小さく）
     put(fade(sweep(1200, 300, GLOW_OFF[1] - GLOW_OFF[0], 0.03), 0.1, 0.4), GLOW_OFF[0])
+    put(fade(noise(0.5, 0.03, lp=0.15, seed=44), 0.2, 0.1), THROW[0])                             # ひゅっ（なげる）
+    put(fade(tone(140, 0.12, 0.12, attack=0.002, decay=0.04) + noise(0.12, 0.06, lp=0.3, seed=45), 0.002, 0.06), THROW[1])   # ごつっ（あたる）
     out = np.zeros(int(SR * 0.45)); rng = np.random.default_rng(11)                                # ころ、ころっ（泥人形の首）
     for t0, g in ((0.0, 1.0), (0.13, 0.55), (0.24, 0.3)):
         f = 420 + 60 * rng.random()

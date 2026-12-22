@@ -33,9 +33,23 @@ def put_godglow(im, g):
         r = FW * (0.25 + 0.18 * k); d.ellipse((FW * 0.5 - r, -r * 0.9, FW * 0.5 + r, r * 0.9), fill=c + (int(45 * g),))
     im.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.05)))
 
-def compose22(hang=None, stext=None, ktext=None, god=0.0, gtext=None, t=1.0, **kw):
+# ---- カインコが黒くなる（ヘビの話を聞くたびに。2026-12-22 まろさん「色が黒くなっていく」）
+DARK22 = [0.0]                          # 0 = もとの色、1 = まっくろ
+_K0 = KID_IMG['K']; _DK = {}
+def dark_kid(d):
+    q = round(d * 40) / 40
+    if q not in _DK:
+        a = np.array(_K0.convert('RGBA')).astype(np.float32)
+        ink = np.array([12, 10, 14], np.float32)                           # 影絵の黒（最後はまっくろ）
+        a[..., :3] = a[..., :3] * (1 - q) + ink * q
+        _DK[q] = Image.fromarray(a.astype(np.uint8), 'RGBA')
+    return _DK[q]
+
+def compose22(hang=None, stext=None, ktext=None, god=0.0, gtext=None, t=1.0, dark=None, **kw):
     set14(D=dict(doll=None), NI=0.0, MO=0.0)
+    KID_IMG['K'] = dark_kid(DARK22[0] if dark is None else dark)
     im = compose17(zoom=Z17, t=t, glow=0.0, mood='heijou')
+    KID_IMG['K'] = _K0
     put_turnip(im)
     n0 = NIGHT[0]; NIGHT[0] = NIGHT22; im = graded(im); NIGHT[0] = n0        # 夜
     put_godglow(im, god)
@@ -54,13 +68,13 @@ HG = dict(x=0.52, y=0.66)                                              # ヘビ�
 HEAD_ON = dict(mode='on', rot=0.0)
 BEATS22 = [
   ('1 夜の畑', dict(kid=dict(K22, rot=-4), tn=TN22, head=HEAD_ON)),
-  ('2 しらないってさ', dict(kid=dict(K22, rot=-4), tn=TN22, head=HEAD_ON, hang=dict(HG, expr='warudakumi'), stext='カブは、しらないってさ')),
-  ('3 つくったんだって', dict(kid=dict(K22, rot=-6), tn=TN22, head=HEAD_ON, hang=dict(HG, x=0.10, expr='futsu', head_rot=10), stext='羊は、つくったんだって')),
-  ('4 いいよねえ', dict(kid=dict(K22, rot=-8), tn=TN22, head=HEAD_ON, hang=dict(HG, expr='oowarai'), stext='アベルンは、いいよねえ')),
-  ('5 ぎゅっ', dict(kid=dict(K22, rot=-10, sy=0.97), tn=TN22G, head=HEAD_ON)),
-  ('6 こまっているのであるか', dict(kid=dict(K22, rot=-10, sy=0.97), tn=TN22G, head=HEAD_ON, god=1.0, gtext=[('……カインコ、なにか、', 0.09), ('こまっているのであるか？', 0.15)])),
-  ('7 しらない', dict(kid=dict(K22, rot=8, sy=0.97), tn=TN22G, head=HEAD_ON, god=0.5, ktext='……しらない')),
-  ('8 ころっ', dict(kid=dict(K22, rot=4), tn=TN22G, head=dict(mode='off', x=0.80, y=0.96, rot=-100))),
+  ('2 しらないってさ', dict(dark=0.33, kid=dict(K22, rot=-4), tn=TN22, head=HEAD_ON, hang=dict(HG, expr='warudakumi'), stext='カブは、しらないってさ')),
+  ('3 つくったんだって', dict(dark=0.67, kid=dict(K22, rot=-6), tn=TN22, head=HEAD_ON, hang=dict(HG, x=0.10, expr='futsu', head_rot=10), stext='羊は、つくったんだって')),
+  ('4 いいよねえ', dict(dark=1.0, kid=dict(K22, rot=-8), tn=TN22, head=HEAD_ON, hang=dict(HG, expr='oowarai'), stext='アベルンは、いいよねえ')),
+  ('5 ぎゅっ', dict(dark=1.0, kid=dict(K22, rot=-10, sy=0.97), tn=TN22G, head=HEAD_ON)),
+  ('6 こまっているのであるか', dict(dark=1.0, kid=dict(K22, rot=-10, sy=0.97), tn=TN22G, head=HEAD_ON, god=1.0, gtext=[('……カインコ、なにか、', 0.09), ('こまっているのであるか？', 0.15)])),
+  ('7 しらない', dict(dark=1.0, kid=dict(K22, rot=8, sy=0.97), tn=TN22G, head=HEAD_ON, god=0.5, ktext='……しらない')),
+  ('8 カブをぶつけて、ころっ', dict(dark=1.0, kid=dict(K22, rot=12), tn=(0.66, 0.955, 140), head=dict(mode='off', x=0.80, y=0.96, rot=-100))),
 ]
 
 if __name__ == '__main__':
