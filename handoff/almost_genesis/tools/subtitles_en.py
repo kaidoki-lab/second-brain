@@ -205,6 +205,11 @@ EN = {
      '08': ('……それだけ', "...That's all."),
      '09': ('……ぼく、おじぎしようか？', '...Should I bow to you?'),
      '10': ('……いらないよ', "...No need."),},
+ 22: {'01': ('カブは、しらないってさ', "He doesn't know the turnip, huh?"),
+     '02': ('羊は、つくったんだって', 'But the sheep, he made.'),
+     '03': ('アベルンは、いいよねえ', 'Lucky Aberun, huh?'),
+     '04': ('……カインコ、なにか、こまっているのであるか？', '...Kainko, is something troubling you?'),
+     '05': ('……しらない', "...I don't know."),},
 }
 
 def vo_of(ep):
@@ -219,7 +224,7 @@ def ts(x):
 if __name__ == '__main__':
     out = os.path.join(ROOT, 'episodes', 'subtitles_en'); os.makedirs(out, exist_ok=True)
     md = ['# 英語字幕の一覧（ほとんどじぇねしす）', '', '`tools/subtitles_en.py` で作る。字幕ファイルは `episodes/subtitles_en/ep0X_en.srt`。時刻は動画の秒', '']
-    for ep in range(1, 22):
+    for ep in range(1, 23):
         vo = vo_of(ep); vdir = os.path.join(ROOT, 'episodes', VOICE.get(ep, f'ep{ep:02d}_voice'))
         rows = [(t / SPEED, k) for k, t in vo.items() if k in EN[ep] and os.path.exists(os.path.join(vdir, k + '.wav'))]
         rows.sort(); srt = []; md += [f'## {ep}話', '', '| 秒 | 日本語 | English |', '|---|---|---|']
