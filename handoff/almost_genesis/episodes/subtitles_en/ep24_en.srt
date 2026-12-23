@@ -1,0 +1,19 @@
+1
+00:00:02,933 --> 00:00:05,514
+...Where is Aberun?
+
+2
+00:00:06,267 --> 00:00:07,328
+...I don't know.
+
+3
+00:00:11,867 --> 00:00:14,350
+...The log does not disappear.
+
+4
+00:00:14,400 --> 00:00:18,474
+Kainko, you can no longer stay here.
+
+5
+00:00:18,667 --> 00:00:20,389
+...Someone will delete me.
