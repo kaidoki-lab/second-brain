@@ -36,7 +36,9 @@ FT = []; _x, _d = FLOOD[0], 0.85
 while _x < FLOOD[1]: FT.append(_x); _x += _d; _d = max(0.09, _d * 0.82)
 SHIKO_T = 17.0
 BEAM = (30.4, 31.4); TAG = (31.0, 31.6); PROT_T = 31.6; BEAM_OFF = (32.4, 33.2); GFADE = (32.6, 33.6)
-LEAVE = (33.8, 36.8)
+LEAVE = (33.8, 36.4)
+FOLLOW = (34.6, 37.0)                   # 羊がついていく（2026-12-23 まろさん「羊ついてっいてほしい」）
+MEE24 = (34.0, 35.0)
 LOG_OUT = 35.4
 DON_T = 37.0
 BGM_TAIL = 3.0
@@ -80,7 +82,9 @@ def kain_at(t):
     if LEAVE[0] <= t: rot += 5 * math.sin(t * 9)
     return dict(K24, x=x, rot=rot, sy=1 + 0.02 * kt)
 def sheep_at(t):
-    return dict(SH24, flip=False, rot=-5 * win(t, LEAVE[0] + 0.6, 99, 0.6))
+    u = lin(t, *FOLLOW); x = SH24['x'] - 1.12 * u
+    hop = 0.012 * abs(math.sin(t * 11)) if 0 < u < 1 else 0.0
+    return dict(SH24, x=x, flip=False, feet=SH24['feet'] - hop, rot=-5 * win(t, LEAVE[0], FOLLOW[0], 0.3))
 def god_at(t):
     g = 0.4 * sm(lin(t, GLOW[0], GLOW[0] + 1.4)) + 0.6 * sm(lin(t, VO['01'] - 0.8, VO['01']))
     return g * (1 - sm(lin(t, *GFADE)))
@@ -100,7 +104,7 @@ def make_frame(n):
     rows = 6 if FLOOD[0] <= t < BEAM[0] else 3
     lg = LOGL if t < LOG_OUT else []
     im = compose24(kids=dict(K=kain_at(t)), sheep=sheep_at(t), ktext=tx.get('K'), god=god_at(t), mood=mood_at(t), gtext=gt, gsize=0.06,
-                   gnoise=gn, tag=tag, beam=beam, log=lg, rows=rows, type_on=True, t=t).convert('RGBA')
+                   gnoise=gn, tag=tag, mee=(sheep_at(t)['x'] + 0.02, 0.81) if MEE24[0] <= t < MEE24[1] else None, beam=beam, log=lg, rows=rows, type_on=True, t=t).convert('RGBA')
     if t < FADE_IN:
         im = Image.blend(Image.new('RGB', im.size, 'black'), im.convert('RGB'), t / FADE_IN)
     im.convert('RGB').save(os.path.join(OUTDIR, 'frames', f'{n:04d}.png'))
