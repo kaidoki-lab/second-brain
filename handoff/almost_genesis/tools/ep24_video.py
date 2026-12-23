@@ -131,7 +131,7 @@ def make_audio(path):
     put(fade(noise(FLOOD[1] - FLOOD[0] + 0.6, 0.05, lp=0.6, seed=31) * np.linspace(0.3, 1, int(SR * (FLOOD[1] - FLOOD[0] + 0.6))), 0.3, 0.4), FLOOD[0] - 0.3)   # ざーっ（地面のノイズ）
     for x in FT: put(fade(tone(1800, 0.03, 0.05, attack=0.001, decay=0.01), 0.001, 0.01), x)       # ぴっ、ぴっ、ぴっ…
     put(fade(sweep(400, 1600, BEAM[1] - BEAM[0] + 0.6, 0.03), 0.3, 0.5), BEAM[0])                 # しゃらーん（光がおりる）
-    put(fade(tone(2400, 0.04, 0.06, attack=0.001, decay=0.015) + tone(1200, 0.06, 0.05, attack=0.001, decay=0.02), 0.001, 0.02), TAG[1])   # カチッ（カギ）
+    put(fade(tone(2400, 0.06, 0.06, attack=0.001, decay=0.015) + tone(1200, 0.06, 0.05, attack=0.001, decay=0.02), 0.001, 0.02), TAG[1])   # カチッ（カギ）
     put(fade(tone(1800, 0.03, 0.05, attack=0.001, decay=0.01), 0.001, 0.01), PROT_T)
     for k in range(int((LEAVE[1] - LEAVE[0]) / 0.5)): put(fade(noise(0.04, 0.045 * (1 - k / 8), lp=0.3, seed=70 + k), 0.002, 0.03), LEAVE[0] + k * 0.5)   # ざっ、ざっ（遠ざかる）
     put(tone(110, 1.6, 0.06, attack=0.2, decay=0.9), DON_T)                                     # どん
