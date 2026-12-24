@@ -64,12 +64,14 @@ def put_head(im):
 def compose25(eve_kw, adamo_kw, atext=None, etext=None, log=(), t=1.0, type_on=False, eve_front=False):
     im = field25(t)
     Al, El = people(dict(eve_kw=eve_kw, adamo_kw=adamo_kw, atext=atext, etext=etext, t=t))
-    if HOLE[0]:                                                         # 穴：アダモは穴のふちから下が見えない
-        hx, hy, deep = HOLE[0]
-        a = np.array(Al); X0, X1 = int(FW * (hx - 0.16)), int(FW * (hx + 0.16)); a[int(FH * hy):, X0:X1, 3] = 0; Al = Image.fromarray(a)
+    inside = HOLE[0] is not None and HOLE[0][2] >= 0                     # deep < 0 なら、アダモは穴の外（穴はうしろ）
+    if HOLE[0]: hx, hy, deep = HOLE[0]; hw = 0.34 * (0.35 + 0.65 * min(1.0, abs(deep) / 0.3))
+    if inside:                                                          # 穴：アダモは穴のふちから下が見えない
+        a = np.array(Al); X0, X1 = int(FW * (hx - hw / 2)), int(FW * (hx + hw / 2)); a[int(FH * hy):, X0:X1, 3] = 0; Al = Image.fromarray(a)
+    elif HOLE[0]: dirt_mound(im, hx, hy, hw)
     for L in ((Al, El) if eve_front else (El, Al)):
         im.alpha_composite(L)
-        if L is Al and HOLE[0]: dirt_mound(im, HOLE[0][0], HOLE[0][1], 0.34)
+        if L is Al and inside: dirt_mound(im, hx, hy, hw)
     if eve_front and atext:                                             # アダモのフキダシは、いちばん上に
         A0, _ = people(dict(eve_kw=eve_kw, adamo_kw=adamo_kw, t=t))
         m = (np.abs(np.array(Al).astype(np.int16) - np.array(A0).astype(np.int16)).sum(2) > 24).astype(np.uint8) * 255
