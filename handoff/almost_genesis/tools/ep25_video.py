@@ -95,8 +95,8 @@ def eve_at(t):
     expr = 'odoroki' if t < LOGT[0] - 0.6 and (t < PICK or DIG[0] <= t) else 'futsu'
     tilt = 8 * sm(lin(t, LOGT[0], LOGT[1] + 1.5))
     if VO['07'] <= t < VO['07'] + 1.2: tilt += 6 * math.sin((t - VO['07']) * 12)      # 首をふる
-    if t >= GO[0]: dx = -0.15 * sm(lin(t, *GO))
-    if t >= HUG: arms = HUG25; extra = SIT_E; tilt = 10
+    if t >= GO[0]: dx = -0.24 * sm(lin(t, *GO))
+    if t >= HUG: arms = HUG25; extra = SIT_E; tilt = 14
     return E(expr, tilt=tilt, dx=dx, **arms, **extra)
 def head_at(t):
     if t < PICK: return None
@@ -132,7 +132,7 @@ def make_frame(n):
     hh = head_at(t); HELDHEAD[0] = hh
     if hh is None and t >= TOSS[1]: pass                                  # 首は地面にもどる（setup23 のまま）
     lg = [(LOGT[0], 'SYSTEM', 'Aberun : Delete'), (LOGT[1], 'SYSTEM', 'Kainko : Protected')] if t < LOG_OUT else []
-    im = compose25(eve_kw=eve_at(t), adamo_kw=adamo_at(t), atext=tx.get('A'), etext=tx.get('E'), log=lg, t=t, type_on=True, eve_front=t >= HUG).convert('RGBA')
+    im = compose25(eve_kw=eve_at(t), adamo_kw=adamo_at(t), atext=tx.get('A'), etext=tx.get('E'), log=lg, t=t, type_on=True, hug=t >= HUG).convert('RGBA')
     if t < FADE_IN:
         im = Image.blend(Image.new('RGB', im.size, 'black'), im.convert('RGB'), t / FADE_IN)
     im.convert('RGB').save(os.path.join(OUTDIR, 'frames', f'{n:04d}.png'))

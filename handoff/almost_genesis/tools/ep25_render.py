@@ -61,7 +61,7 @@ def put_head(im):
     set16(dict(mode='off', x=x, y=y, rot=r), 0.0, False); DOLL16_x = DOLL16['x']; DOLL16['x'] = 5.0     # 首だけ描く（体は画面の外）
     put_doll16(L); DOLL16['x'] = DOLL16_x; im.alpha_composite(L)
 
-def compose25(eve_kw, adamo_kw, atext=None, etext=None, log=(), t=1.0, type_on=False, eve_front=False):
+def compose25(eve_kw, adamo_kw, atext=None, etext=None, log=(), t=1.0, type_on=False, eve_front=False, hug=False):
     im = field25(t)
     Al, El = people(dict(eve_kw=eve_kw, adamo_kw=adamo_kw, atext=atext, etext=etext, t=t))
     inside = HOLE[0] is not None and HOLE[0][2] >= 0                     # deep < 0 なら、アダモは穴の外（穴はうしろ）
@@ -72,6 +72,13 @@ def compose25(eve_kw, adamo_kw, atext=None, etext=None, log=(), t=1.0, type_on=F
     for L in ((Al, El) if eve_front else (El, Al)):
         im.alpha_composite(L)
         if L is Al and inside: dirt_mound(im, hx, hy, hw)
+    if hug:                                                             # 抱きしめる：イブルの体はアダモのうしろ、うでだけアダモの前（2026-12-23 まろさん「もっと抱き締める感じに」）
+        ek = {k: v for k, v in eve_kw.items() if k not in ('armR', 'armL', 'front')}
+        _, Ed = people(dict(eve_kw=ek, adamo_kw=adamo_kw, t=t))
+        m = (np.abs(np.array(El).astype(np.int16) - np.array(Ed).astype(np.int16)).sum(3 if False else 2) > 30).astype(np.uint8) * 255
+        m = np.minimum(m, np.array(El.getchannel('A')))
+        arm = El.copy(); arm.putalpha(Image.fromarray(m).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.0)))
+        im.alpha_composite(arm)
     if eve_front and atext:                                             # アダモのフキダシは、いちばん上に
         A0, _ = people(dict(eve_kw=eve_kw, adamo_kw=adamo_kw, t=t))
         m = (np.abs(np.array(Al).astype(np.int16) - np.array(A0).astype(np.int16)).sum(2) > 24).astype(np.uint8) * 255
@@ -85,7 +92,7 @@ SHOUT = dict(armR=(-150, 20, 0), armL=(-150, 20, 0))                    # 口に
 HOLD = dict(armR=(-70, 70, 0), armL=(-70, 70, 0))                        # 首を両手でもつ
 DIG = dict(armR=(40, 40, 0), armL=(-40, 60, 0))
 LOG25 = [(0.0, 'SYSTEM', 'Aberun : Delete'), (0.0, 'SYSTEM', 'Kainko : Protected')]
-HUG25 = dict(armR=EVE_HUG, armL=EVE_HUG, front=True)
+HUG25 = dict(armR=(-70, 60, 0), armL=(30, 80, 0), front=True)        # アダモのむねにうでをまわす（v2）
 BEATS25 = [
   ('1 アベルーン！', dict(adamo_kw=A('oowarai', **AL25, **SHOUT), eve_kw=E('futsu', **EL25), atext='アベルーン！ カインコー！')),
   ('1b はしりまわる', dict(adamo_kw=A('oowarai', dx=0.46, rot=-12, **SHOUT), eve_kw=E('odoroki', **EL25), atext='アベルーン！'), dict(dust=[(0.66, 0.95, 0.030), (0.58, 0.96, 0.024), (0.51, 0.955, 0.018)])),
@@ -95,7 +102,7 @@ BEATS25 = [
   ('5 ……アダモ', dict(adamo_kw=A('futsu', dx=-0.08, dy=0.22), eve_kw=E('futsu', tilt=6, **EL25), etext='……アダモ', log=LOG25), dict(hole=(0.27, 0.90, 0.6))),
   ('6 いたー？', dict(adamo_kw=A('oowarai', dx=-0.08, dy=0.07), eve_kw=E('futsu', tilt=6, **EL25), atext='いたー？', log=LOG25), dict(hole=(0.27, 0.90, 0.6))),
   ('7 ……ううん', dict(adamo_kw=A('futsu', **AL25), eve_kw=E('futsu', tilt=8, dx=-0.06), etext='……ううん', log=LOG25)),
-  ('8 ぎゅっ', dict(adamo_kw=A('odoroki', **AL25), eve_kw=E('futsu', tilt=10, dx=-0.15, **HUG25, **SIT_E), atext='……イブル？', eve_front=True)),
+  ('8 ぎゅっ', dict(adamo_kw=A('odoroki', **AL25), eve_kw=E('futsu', tilt=14, dx=-0.24, **HUG25, **SIT_E), atext='……イブル？', hug=True)),
 ]
 
 if __name__ == '__main__':
