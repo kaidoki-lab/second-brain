@@ -86,6 +86,7 @@ def compose25(eve_kw, adamo_kw, atext=None, etext=None, log=(), t=1.0, type_on=F
     put_head(im); put_fly(im); put_dust(im)
     return log23(im, t, list(log), type_on=type_on)
 
+# 抱きしめ（2026-12-23 まろさん「イブルの顔が違うのとうでが貫通」→ かなしい顔 E-06 を作る、「案A うしろから」：うしろでひざをつき、頭をよせる。うでは見せない）
 # ---- 25話目の静止画 ----
 AL25 = dict(dx=-0.08); EL25 = dict(dx=0.0)
 SHOUT = dict(armR=(-150, 20, 0), armL=(-150, 20, 0))                    # 口に手（大声）
@@ -99,10 +100,10 @@ BEATS25 = [
   ('2 ……ちがう', dict(adamo_kw=A('konwaku', **AL25, **HOLD), eve_kw=E('futsu', **EL25), atext='……ちがう'), dict(head=(0.27, 0.80, 0))),
   ('3 ここかー！', dict(adamo_kw=A('oowarai', dx=-0.08, dy=0.07, **DIG), eve_kw=E('odoroki', **EL25), atext='ここかー！'), dict(hole=(0.27, 0.90, 0.3), fly=[(0.20, 0.62, 0.012), (0.33, 0.55, 0.010), (0.40, 0.66, 0.014)])),
   ('4 ログ', dict(adamo_kw=A('futsu', dx=-0.08, dy=0.22), eve_kw=E('futsu', tilt=4, **EL25), log=LOG25), dict(hole=(0.27, 0.90, 0.6))),
-  ('5 ……アダモ', dict(adamo_kw=A('futsu', dx=-0.08, dy=0.22), eve_kw=E('futsu', tilt=6, **EL25), etext='……アダモ', log=LOG25), dict(hole=(0.27, 0.90, 0.6))),
-  ('6 いたー？', dict(adamo_kw=A('oowarai', dx=-0.08, dy=0.07), eve_kw=E('futsu', tilt=6, **EL25), atext='いたー？', log=LOG25), dict(hole=(0.27, 0.90, 0.6))),
-  ('7 ……ううん', dict(adamo_kw=A('futsu', **AL25), eve_kw=E('futsu', tilt=8, dx=-0.06), etext='……ううん', log=LOG25)),
-  ('8 ぎゅっ', dict(adamo_kw=A('odoroki', **AL25), eve_kw=E('futsu', tilt=14, dx=-0.24, **HUG25, **SIT_E), atext='……イブル？', hug=True)),
+  ('5 ……アダモ', dict(adamo_kw=A('futsu', dx=-0.08, dy=0.22), eve_kw=E('kanashii', tilt=6, **EL25), etext='……アダモ', log=LOG25), dict(hole=(0.27, 0.90, 0.6))),
+  ('6 いたー？', dict(adamo_kw=A('oowarai', dx=-0.08, dy=0.07), eve_kw=E('kanashii', tilt=6, **EL25), atext='いたー？', log=LOG25), dict(hole=(0.27, 0.90, 0.6))),
+  ('7 ……ううん', dict(adamo_kw=A('futsu', **AL25), eve_kw=E('kanashii', tilt=8, dx=-0.06), etext='……ううん', log=LOG25)),
+  ('8 ぎゅっ', dict(adamo_kw=A('odoroki', **AL25), eve_kw=E('kanashii', tilt=22, dx=-0.22, **SIT_E), atext='……イブル？')),
 ]
 
 if __name__ == '__main__':
