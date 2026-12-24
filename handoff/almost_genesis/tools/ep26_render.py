@@ -57,23 +57,34 @@ def put_eyes(im, g, x=0.88, y=0.66):
     im.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.012))); im.alpha_composite(L)
 
 # ---- 場所：東の荒れ地（なにもない）。夕方の色 → 夜の色
-Z26 = (2.0, 0.50, 0.80)                                                 # 20話目と同じ寄り（空と地平線が見える）
+BG26 = Image.open(os.path.join(PARTS, 'bg_wasteland.png')).convert('RGB')
+HORIZON26 = 0.37                                                        # 地平線の高さ（画面の割合）
+def sunset(im, e):
+    """空を夕やけの色に（上はうすむらさき、地平線の近くはだいだい）。地面は少しあたたかく"""
+    a = np.array(im.convert('RGB')).astype(np.float32); H = a.shape[0]
+    yy = np.linspace(0, 1, H)[:, None, None]; sky = np.clip((HORIZON26 + 0.03 - yy) / 0.06 + 0.5, 0, 1)
+    top = np.array([150, 120, 170], np.float32); low = np.array([250, 170, 110], np.float32)
+    u = np.clip(yy / HORIZON26, 0, 1); col = top * (1 - u) + low * u
+    lum = a.mean(2, keepdims=True) / 255
+    skyc = col * (0.75 + 0.35 * lum)
+    a = a * (1 - sky * e * 0.85) + skyc * sky * e * 0.85
+    a = a * (1 - (1 - sky) * e * 0.25) + a * np.array([1.05, 0.88, 0.80]) * (1 - sky) * e * 0.25
+    out = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA'); return out
 def compose26(kids, sheep=None, mee=None, ktext=None, evening=0.7, night=0.0, dark=1.0, tag=1.0, eyes=0.0, t=1.0):
     setup23(kids, sheep, mee)
     FIELD[0] = 0.0; SPROUTS[:] = []; DOLL_ON[0] = False
     set14(D=dict(doll=None), NI=0.0, MO=0.0); ROCK_ON[0] = False
     KID_IMG['K'] = kain_img(dark)
-    sv = dict(KIDS); sh = dict(SHEEP17); KIDS.clear(); SHEEP17.clear()
-    bg = compose17(zoom=Z26, t=t, glow=0.0, mood='heijou')                # キャラなしの地面と空（地平線が見える）
+    bg = BG26.resize((FW, FH), Image.LANCZOS).convert('RGBA')              # 荒れ地の背景 R-03（2026-12-24 まろさん「荒れ地の背景つくろうか」）
+    if evening > 0: bg = sunset(bg, evening)
     put_ring(bg, 'back')
-    KIDS.update(sv); SHEEP17.update(sh)
     sk = {k: v for k, v in SHEEP17.items() if k not in ('back', 'front')}
     if SHEEP17 and not SHEEP17.get('front'): put_sheep(bg, **sk)
     if 'K' in KIDS: put_kid(bg, 'K', **KIDS['K'])
     if SHEEP17 and SHEEP17.get('front'): put_sheep(bg, **sk)            # よりそう：羊はカインコの手前
     put_held(bg); put_ring(bg, 'front'); put_mee(bg)
     KID_IMG['K'] = _K0
-    EVENING[0] = evening; im = graded(bg); EVENING[0] = 0.0
+    im = bg
     if night > 0:
         n0 = NIGHT[0]; NIGHT[0] = NIGHT22 * night; im = graded(im); NIGHT[0] = n0
     im = im.convert('RGBA'); name_tag(im, tag); put_eyes(im, eyes)
