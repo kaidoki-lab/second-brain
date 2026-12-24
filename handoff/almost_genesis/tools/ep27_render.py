@@ -55,11 +55,11 @@ def put_crystal(im, g):
         dr.line((x, y, x + R * math.cos(a), y + R * math.sin(a)), fill=(200, 255, 250, int(160 * g)), width=max(2, int(FW * 0.004)))
     im.alpha_composite(rays.filter(ImageFilter.GaussianBlur(1.5)))
 
-def night27(log=(), t=1.0, type_on=False, shake=0.0):
+def night27(log=(), t=1.0, type_on=False, shake=0.0, st=1.0, pe=1.0):
     """夜の岩かげを外から（14話目の 6 と同じ）。ふたりは奥（画面の外）"""
     global ROCK_CX, ROCK_H
     KIDS.clear(); BURST[0] = None
-    set14(D=DOLLHEAD, IN=1.0, ST=1.0, PE=1.0, NI=1.0, MO=0.0); ROCK_CX, ROCK_H = OUT_CX, OUT_H
+    set14(D=DOLLHEAD, IN=1.0, ST=st, PE=pe, NI=1.0, MO=0.0); ROCK_CX, ROCK_H = OUT_CX + shake, OUT_H
     im = compose14(zoom=ZOUT14, eve_kw=E('futsu', dx=3.0), adamo_kw=A('futsu', dx=3.0), wide=OUT_WIDE, t=t, glow=0.0, mood='heijou').convert('RGBA')
     ROCK_CX, ROCK_H = 0.555, 1.05; set14(D=DOLLHEAD, NI=0.0, MO=1.0)
     return log27(im, t, list(log), type_on=type_on)
@@ -72,7 +72,7 @@ def compose27(kids, burst=None, log=(), crystal=0.0, kt=None, t=1.0, type_on=Fal
     if 'Z' in KIDS:
         z = dict(KIDS['Z']); KID_IMG['Z'] = doll(PARTS, **z.pop('pose', {})); put_kid(im, 'Z', **z)
     if hand_front:                                                     # イヴルの手をセッツの頭の上に（イヴルなしの絵との差でイヴルだけぬく）
-        noeve = compose14(t=t, **dict(kw, eve_kw=dict(kw['eve_kw'], dx=3.0))).convert('RGBA')
+        keep = list(LAST); noeve = compose14(t=t, **dict(kw, eve_kw=dict(kw['eve_kw'], dx=3.0))).convert('RGBA'); LAST[:] = keep
         dif = np.abs(np.asarray(base, int)[..., :3] - np.asarray(noeve, int)[..., :3]).sum(-1) > 30
         zx, zf = KIDS['Z']['x'], KIDS['Z']['feet']; box = np.zeros_like(dif)
         box[:int(FH * (zf - KID_H['Z'] * 0.76)), int(FW * (zx - 0.10)):int(FW * (zx + 0.10))] = True
