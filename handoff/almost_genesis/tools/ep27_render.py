@@ -6,6 +6,7 @@
   セッツはまろさんの部品シート（assets/settsu_parts_v1.png）の全身（parts/settsu_fullbody.png）
 """
 import os, sys, math
+import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(HERE, 'ep15_render.py'), encoding='utf-8').read()
 exec(_src[:_src.rindex("\nif __name__ == '__main__':")])
@@ -13,9 +14,9 @@ import glob as _g
 MONO = (_g.glob('/usr/share/fonts/**/DejaVuSansMono.ttf', recursive=True) + [FONT])[0]
 def lin(t, a, b): return min(1.0, max(0.0, (t - a) / (b - a)))
 
-KID_IMG['Z'] = (lambda im: im.crop(im.getbbox()))(Image.open(os.path.join(PARTS, 'settsu_fullbody.png')).convert('RGBA'))
-KID_H['Z'] = 0.19                                                      # 兄たちより少し小さい
-CRYSTAL = (0.49, 0.61)                                                  # 胸の結晶（全身の絵の中の割合）
+sys.path.insert(0, HERE); from settsu_doll import doll, CRYSTAL_XY as CRYSTAL   # セッツは部品を組んだ人形（まろさんの部品シート）
+KID_IMG['Z'] = doll(PARTS)
+KID_H['Z'] = 0.208                                                     # 兄たちより少し小さい（人形の絵は上に少し余白がある）
 
 LOGCOL = {'SYSTEM': (255, 214, 90)}
 def log27(im, t, lines, rows=3, type_on=True):
@@ -63,12 +64,20 @@ def night27(log=(), t=1.0, type_on=False, shake=0.0):
     ROCK_CX, ROCK_H = 0.555, 1.05; set14(D=DOLLHEAD, NI=0.0, MO=1.0)
     return log27(im, t, list(log), type_on=type_on)
 
-def compose27(kids, burst=None, log=(), crystal=0.0, kt=None, t=1.0, type_on=False, night=False, **kw):
+def compose27(kids, burst=None, log=(), crystal=0.0, kt=None, t=1.0, type_on=False, night=False, hand_front=False, **kw):
     if night: return night27(log, t, type_on)
     KIDS.clear(); KIDS.update(kids)
     BURST[0] = (BUD_HEAD[0], BUD_HEAD[1], burst) if burst is not None else None
-    im = compose14(t=t, **kw).convert('RGBA')
-    if 'Z' in KIDS: put_kid(im, 'Z', **KIDS['Z'])
+    im = compose14(t=t, **kw).convert('RGBA'); base = im.copy() if hand_front else None
+    if 'Z' in KIDS:
+        z = dict(KIDS['Z']); KID_IMG['Z'] = doll(PARTS, **z.pop('pose', {})); put_kid(im, 'Z', **z)
+    if hand_front:                                                     # イヴルの手をセッツの頭の上に（イヴルなしの絵との差でイヴルだけぬく）
+        noeve = compose14(t=t, **dict(kw, eve_kw=dict(kw['eve_kw'], dx=3.0))).convert('RGBA')
+        dif = np.abs(np.asarray(base, int)[..., :3] - np.asarray(noeve, int)[..., :3]).sum(-1) > 30
+        zx, zf = KIDS['Z']['x'], KIDS['Z']['feet']; box = np.zeros_like(dif)
+        box[:int(FH * (zf - KID_H['Z'] * 0.76)), int(FW * (zx - 0.10)):int(FW * (zx + 0.10))] = True
+        m = Image.fromarray(((dif & box) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1))
+        im.paste(base, (0, 0), m)
     put_burst(im)
     put_crystal(im, crystal)
     if kt: kid_balloon(im, 'Z', kt)
@@ -76,20 +85,20 @@ def compose27(kids, burst=None, log=(), crystal=0.0, kt=None, t=1.0, type_on=Fal
 
 # ---- 27話目の静止画 ----
 G27 = dict(t=1.0, glow=0.0, mood='heijou')
-Z_GROUND = dict(x=0.80, feet=0.965)                                     # 右（ログにかからない）
+Z_GROUND = dict(x=0.77, feet=0.965)                                     # 右（ログにかからない）
 LOG27 = [(0.0, 'SYSTEM', 'Settsu : Create')]
-NADE27 = dict(armL=(-55, 30, 0), front=True)                          # イヴルの左腕（画面の右）でセッツの頭をなでる
+NADE27 = dict(armL=(-35, 25, 0), front=True)                          # イヴルの左腕（画面の右）でセッツの頭をなでる
 BEATS27 = [
   ('0 よる', dict(kids={}, night=True, log=[(0.0, 'SYSTEM', 'Adamo + Evru : ■■■■■■')])),
   ('1 また、むずむず', dict(kids={}, zoom=ZR14, eve_kw=E('konwaku', blush=0.4, buds=(1.6, 1.4), tilt=-8, **SIT_E), adamo_kw=A('konwaku', **TIRED_A), etext='……また、むずむずする', **G27)),
-  ('2 ぽんっ', dict(kids=dict(Z=dict(x=0.66, feet=0.48, rot=20, k=0.8)), burst=0.35, zoom=ZR14, eve_kw=E('odoroki', buds=(0.0, 0.0), tilt=6, **SIT_E), adamo_kw=A('odoroki'), **G27)),
-  ('3 ころん', dict(kids=dict(Z=dict(Z_GROUND, rot=14, sy=0.92)), log=LOG27, zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), **G27)),
-  ('4 ひとり？', dict(kids=dict(Z=Z_GROUND), log=LOG27, zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('konwaku', rot=8), atext='……ひとり？', **G27)),
-  ('5 おぼえた', dict(kids=dict(Z=dict(Z_GROUND, rot=-8)), log=LOG27, crystal=1.0, kt='……おぼえた', zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), **G27)),
-  ('6 かわりであるな', dict(kids=dict(Z=Z_GROUND), zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), t=1.0, glow=1.0, mood='tokui',
+  ('2 ぽんっ', dict(kids=dict(Z=dict(x=0.66, feet=0.48, rot=20, k=0.8, pose=dict(face='odoroki', armL=70, armR=70))), burst=0.35, zoom=ZR14, eve_kw=E('odoroki', buds=(0.0, 0.0), tilt=6, **SIT_E), adamo_kw=A('odoroki'), **G27)),
+  ('3 ころん', dict(kids=dict(Z=dict(Z_GROUND, rot=14, sy=0.92, pose=dict(face='odoroki', armL=30, armR=30))), log=LOG27, zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), **G27)),
+  ('4 ひとり？', dict(kids=dict(Z=dict(Z_GROUND, pose=dict(head=-6))), log=LOG27, zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('konwaku', rot=8), atext='……ひとり？', **G27)),
+  ('5 おぼえた', dict(kids=dict(Z=dict(Z_GROUND, rot=-4, pose=dict(head=-10, armL=12, armR=12))), log=LOG27, crystal=1.0, kt='……おぼえた', zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), **G27)),
+  ('6 かわりであるな', dict(kids=dict(Z=dict(Z_GROUND, pose=dict(face='odoroki', head=8))), zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), t=1.0, glow=1.0, mood='tokui',
                          gtext=[('アベルンの、', 0.09), ('かわりであるな', 0.15)])),
-  ('7 かわりじゃない', dict(kids=dict(Z=Z_GROUND), zoom=ZR14, eve_kw=E('ikari', tilt=-6, **SIT_E), adamo_kw=A('odoroki'), etext='……かわりじゃない', t=1.0, glow=0.5, mood='konwaku')),
-  ('8 セッツ', dict(kids=dict(Z=dict(Z_GROUND, rot=-6)), zoom=ZR14, eve_kw=E('kanashii', tilt=14, **NADE27, **SIT_E), adamo_kw=A('futsu'), etext='……セッツ', **G27)),
+  ('7 かわりじゃない', dict(kids=dict(Z=dict(Z_GROUND, pose=dict(face='kanashii', head=-8))), zoom=ZR14, eve_kw=E('ikari', tilt=-6, **SIT_E), adamo_kw=A('odoroki'), etext='……かわりじゃない', t=1.0, glow=0.5, mood='konwaku')),
+  ('8 セッツ', dict(kids=dict(Z=dict(Z_GROUND, x=0.725, feet=0.94, rot=-8, pose=dict(face='warai', head=-10))), zoom=ZR14, hand_front=True, eve_kw=E('kanashii', tilt=14, **NADE27, **SIT_E), adamo_kw=A('futsu'), etext='……セッツ', **G27)),
 ]
 
 if __name__ == '__main__':
