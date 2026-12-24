@@ -1,6 +1,7 @@
 """27話目「セッツ」の絵（朝の岩かげ）。15話目の ep15_render.py（岩かげ、朝の色、つぼみ、兄弟の生まれ方）をそのまま使う。
 使い方: python ep27_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
-  イヴルのつぼみがはじけて、セッツ（3人目）がひとりだけ生まれる（15話目と同じ動き）→ ログ Settsu : Create →「……ひとり？」
+  夜の岩かげ（14話目と同じ、見せない：岩の外から、ゆれ・湯気・花びら。ログは Adamo + Evru : ■■■■ と黒くつぶれる）→ 朝
+  → イヴルのつぼみがはじけて、セッツ（3人目）がひとりだけ生まれる（15話目と同じ動き）→ ログ Settsu : Create →「……ひとり？」
   → 胸の結晶が光る「……おぼえた」→ ゴッドン「アベルンの、かわりであるな」→ イヴル「……かわりじゃない」→「……セッツ」
   セッツはまろさんの部品シート（assets/settsu_parts_v1.png）の全身（parts/settsu_fullbody.png）
 """
@@ -29,7 +30,13 @@ def log27(im, t, lines, rows=3, type_on=True):
         y = y1 - int(lh * 0.35) - lh * i
         n = int(len(msg) * lin(t, t0, t0 + 0.35)) + 1 if (i == 0 and type_on) else len(msg)
         tag = f'[{who}] '; d.text((x0 + lh * 0.3, y), tag, font=f, fill=LOGCOL.get(who, (255, 214, 90)) + (255,), anchor='ls')
-        d.text((x0 + lh * 0.3 + d.textlength(tag, font=f), y), msg[:n], font=f, fill=(240, 240, 240, 255), anchor='ls')
+        xm = x0 + lh * 0.3 + d.textlength(tag, font=f); vis = msg[:n]
+        if '■' in vis:                                                  # 黒くつぶれたログ（見せられない）
+            i0 = vis.index('■'); d.text((xm, y), vis[:i0], font=f, fill=(240, 240, 240, 255), anchor='ls')
+            bx = xm + d.textlength(vis[:i0], font=f); bw = d.textlength(vis[i0:], font=f)
+            d.rectangle((bx, y - lh * 0.62, bx + bw, y + lh * 0.12), fill=(6, 6, 8, 255), outline=(150, 150, 150, 255), width=max(1, int(FW * 0.002)))
+        else:
+            d.text((xm, y), vis, font=f, fill=(240, 240, 240, 255), anchor='ls')
     return Image.alpha_composite(im.convert('RGBA'), L)
 
 def put_crystal(im, g):
@@ -47,7 +54,17 @@ def put_crystal(im, g):
         dr.line((x, y, x + R * math.cos(a), y + R * math.sin(a)), fill=(200, 255, 250, int(160 * g)), width=max(2, int(FW * 0.004)))
     im.alpha_composite(rays.filter(ImageFilter.GaussianBlur(1.5)))
 
-def compose27(kids, burst=None, log=(), crystal=0.0, kt=None, t=1.0, type_on=False, **kw):
+def night27(log=(), t=1.0, type_on=False, shake=0.0):
+    """夜の岩かげを外から（14話目の 6 と同じ）。ふたりは奥（画面の外）"""
+    global ROCK_CX, ROCK_H
+    KIDS.clear(); BURST[0] = None
+    set14(D=DOLLHEAD, IN=1.0, ST=1.0, PE=1.0, NI=1.0, MO=0.0); ROCK_CX, ROCK_H = OUT_CX, OUT_H
+    im = compose14(zoom=ZOUT14, eve_kw=E('futsu', dx=3.0), adamo_kw=A('futsu', dx=3.0), wide=OUT_WIDE, t=t, glow=0.0, mood='heijou').convert('RGBA')
+    ROCK_CX, ROCK_H = 0.555, 1.05; set14(D=DOLLHEAD, NI=0.0, MO=1.0)
+    return log27(im, t, list(log), type_on=type_on)
+
+def compose27(kids, burst=None, log=(), crystal=0.0, kt=None, t=1.0, type_on=False, night=False, **kw):
+    if night: return night27(log, t, type_on)
     KIDS.clear(); KIDS.update(kids)
     BURST[0] = (BUD_HEAD[0], BUD_HEAD[1], burst) if burst is not None else None
     im = compose14(t=t, **kw).convert('RGBA')
@@ -63,6 +80,7 @@ Z_GROUND = dict(x=0.80, feet=0.965)                                     # 右（
 LOG27 = [(0.0, 'SYSTEM', 'Settsu : Create')]
 NADE27 = dict(armL=(-55, 30, 0), front=True)                          # イヴルの左腕（画面の右）でセッツの頭をなでる
 BEATS27 = [
+  ('0 よる', dict(kids={}, night=True, log=[(0.0, 'SYSTEM', 'Adamo + Evru : ■■■■■■')])),
   ('1 また、むずむず', dict(kids={}, zoom=ZR14, eve_kw=E('konwaku', blush=0.4, buds=(1.6, 1.4), tilt=-8, **SIT_E), adamo_kw=A('konwaku', **TIRED_A), etext='……また、むずむずする', **G27)),
   ('2 ぽんっ', dict(kids=dict(Z=dict(x=0.66, feet=0.48, rot=20, k=0.8)), burst=0.35, zoom=ZR14, eve_kw=E('odoroki', buds=(0.0, 0.0), tilt=6, **SIT_E), adamo_kw=A('odoroki'), **G27)),
   ('3 ころん', dict(kids=dict(Z=dict(Z_GROUND, rot=14, sy=0.92)), log=LOG27, zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), **G27)),
@@ -84,7 +102,7 @@ if __name__ == '__main__':
         if sel is not None and k not in sel: continue
         im = compose27(**g).convert('RGB')
         im.save(os.path.join(OUT, f'beat_{k:02d}.png')); shots.append((name, im)); print(name, flush=True)
-    cols = 4; tw, th = FW // 4, FH // 4; rows = (len(shots) + cols - 1) // cols
+    cols = 5; tw, th = FW // 4, FH // 4; rows = (len(shots) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * tw + (cols + 1) * 10, rows * (th + 40) + 10), (40, 40, 46))
     f = ImageFont.truetype(FONT, 22); d = ImageDraw.Draw(sheet)
     for k, (name, im) in enumerate(shots):
