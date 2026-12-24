@@ -47,14 +47,30 @@ def put_held(im):
     x, y = HELD26[0]; im.alpha_composite(c, (int(FW * x - c.width / 2), int(FH * y - c.height / 2)))
 
 # ---- 赤い目（ヘビの使い。正体は見せない。2026-12-24 まろさん「26話は赤い目だけ」）
-EYES26 = [0.0]
-def put_eyes(im, g, x=0.88, y=0.66):
-    if g <= 0: return
-    L = Image.new('RGBA', im.size); d = ImageDraw.Draw(L); r = FW * 0.010
-    for dx in (-0.022, 0.022):
-        cx, cy = FW * (x + dx), FH * y
-        d.ellipse((cx - r * 1.3, cy - r * 0.8, cx + r * 1.3, cy + r * 0.8), fill=(255, 40, 30, int(255 * g)))
-    im.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.012))); im.alpha_composite(L)
+# 2026-12-24 まろさん「ヘビのめのだしかたがへたくそ」→ ヘビらしい目に描きなおす：つり上がったアーモンド形、赤く光る、たての細いひとみ。
+# まぶたが上下からひらく。まわりを少し暗くして「暗がり」に見せる。look：ひとみの向き（-1 左〜1 右）
+def put_eyes(im, g, x=0.83, y=0.60, look=-0.6):
+    if g <= 0.01: return
+    S = 4; r = int(FW * 0.16); L = Image.new('RGBA', (r * 2 * S, r * S)); d = ImageDraw.Draw(L)
+    cw, ch = r * 2 * S, r * S
+    shade = Image.new('L', im.size, 0); ds = ImageDraw.Draw(shade)                   # 暗がり
+    ds.ellipse((FW * x - r * 1.1, FH * y - r * 0.55, FW * x + r * 1.1, FH * y + r * 0.55), fill=int(120 * min(1, g * 2)))
+    shade = shade.filter(ImageFilter.GaussianBlur(r * 0.35)); dk = Image.new('RGBA', im.size, (8, 6, 14, 255)); dk.putalpha(shade); im.alpha_composite(dk)
+    for side in (-1, 1):
+        ex = cw / 2 + side * cw * 0.20; ey = ch / 2; w = cw * 0.15; h = ch * 0.15 * g
+        tilt = -side * 0.30                                                            # 外がわがつり上がる
+        pts = []
+        for k in range(40):                                                            # アーモンド形
+            q = 2 * math.pi * k / 40; px = w * math.cos(q); py = h * math.sin(q) * (1 - 0.25 * math.cos(q) * side)
+            pts.append((ex + px * math.cos(tilt) - py * math.sin(tilt), ey + px * math.sin(tilt) + py * math.cos(tilt)))
+        d.polygon(pts, fill=(255, 60, 35, 255))
+        d.polygon([(ex + (a - ex) * 0.7, ey + (b - ey) * 0.7) for a, b in pts], fill=(255, 150, 70, 255))   # 中が明るい
+        px = ex + look * w * 0.35; pw = w * 0.13; ph = h * 0.95                        # たての細いひとみ
+        d.ellipse((px - pw, ey - ph, px + pw, ey + ph), fill=(20, 4, 6, 255))
+    L = L.resize((cw // S, ch // S), Image.LANCZOS)
+    P = Image.new('RGBA', im.size); P.alpha_composite(L, (int(FW * x - cw / S / 2), int(FH * y - ch / S / 2)))
+    G = P.filter(ImageFilter.GaussianBlur(FW * 0.018)); ga = np.array(G.getchannel('A')).astype(np.float32) * 1.8
+    G.putalpha(Image.fromarray(np.clip(ga, 0, 255).astype(np.uint8))); im.alpha_composite(G); im.alpha_composite(P)
 
 # ---- 場所：東の荒れ地（なにもない）。夕方の色 → 夜の色
 BG26 = Image.open(os.path.join(PARTS, 'bg_wasteland.png')).convert('RGB')
@@ -81,9 +97,10 @@ def compose26(kids, sheep=None, mee=None, ktext=None, evening=0.7, night=0.0, da
     KID_IMG['K'] = kain_img(dark)
     bg = _bg26().copy()              # 荒れ地の背景 R-03（2026-12-24 まろさん「荒れ地の背景つくろうか」）
     if evening > 0: bg = sunset(bg, evening)
+    sk = {k: v for k, v in SHEEP17.items() if k not in ('back', 'front', 'far')}
+    if SHEEP17.get('far'): put_sheep(bg, **sk)                          # 囲いの向こう（奥の石よりうしろ）
     put_ring(bg, 'back')
-    sk = {k: v for k, v in SHEEP17.items() if k not in ('back', 'front')}
-    if SHEEP17 and not SHEEP17.get('front'): put_sheep(bg, **sk)
+    if SHEEP17 and not SHEEP17.get('front') and not SHEEP17.get('far'): put_sheep(bg, **sk)
     if 'K' in KIDS: put_kid(bg, 'K', **KIDS['K'])
     if SHEEP17 and SHEEP17.get('front'): put_sheep(bg, **sk)            # よりそう：羊はカインコの手前
     put_held(bg); put_ring(bg, 'front'); put_mee(bg)

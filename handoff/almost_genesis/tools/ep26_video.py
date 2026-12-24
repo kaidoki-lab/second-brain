@@ -30,9 +30,9 @@ WALK = (0.3, 5.0)                       # 右から歩いてくる
 PICK = (5.6, 6.6)                       # 石をひろう
 STACK = (7.6, 16.4)                     # 石をつむ（早回し）
 INTO = (16.6, 17.8)                     # 囲いの中へ
-SHEEP_IN = (21.4, 23.2); MEE26 = (23.2, 24.4)
+SHEEP_IN = (20.6, 23.4); MEE26 = (23.4, 24.6)
 NIGHT_T = (24.0, 27.0); SIT = (25.4, 26.6); UNDARK = (27.0, 30.0)
-EYES = (31.4, 32.2, 33.8, 34.4)         # ぽっ → 消える
+EYES = (31.0, 32.0, 33.0, 34.0, 34.8)   # ひらく → まばたき → とじる（2026-12-24 まろさん「ヘビのめのだしかたがへたくそ」）
 DON_T = 35.2
 BGM_TAIL = 3.0
 BGM_START = 36.0 / SPEED + 0.12
@@ -97,14 +97,23 @@ def stones_at(t):
     k, u = stack_u(t)
     if k is None: return float(NST)
     return min(NST, k * 3 + 3 * sm(lin(u, 0.45, 1.0)))
+# 羊は石をつむあいだ、囲いの向こうで待つ（2026-12-24 まろさん「羊が重なって岩の中にうもれてしまう」）
+BACK_S = (0.78, 0.835)
+SPATH = [(SHEEP_IN[0], 0.78, 0.835), (21.3, 1.04, 0.86), (21.8, 1.04, 1.0), (22.5, 0.58, 1.0), (23.0, 0.56, 0.95), (SHEEP_IN[1], 0.63, 0.925)]   # 右の外をまわって、入り口から入る
 def sheep_at(t):
+    hop = lambda moving: 0.01 * abs(math.sin(t * 11)) * moving
     if t < WALK[1] + 0.8:
         u = lin(t, WALK[0] + 0.6, WALK[1] + 0.8); x = 1.18 + (0.86 - 1.18) * sm(u)
-        return dict(SH26, x=x, feet=SH26['feet'] - 0.01 * abs(math.sin(t * 11)) * (0 < u < 1))
-    if t < SHEEP_IN[0]: return dict(SH26, x=0.86 + 0.06 * sm(lin(t, STACK[0], STACK[0] + 1.0)))
+        return dict(SH26, x=x, feet=SH26['feet'] - hop(0 < u < 1))
+    if t < STACK[0] - 0.2:                                                # 囲いの向こうへよける
+        u = lin(t, PICK[0], STACK[0] - 0.2); x = 0.86 + (BACK_S[0] - 0.86) * sm(u); f = SH26['feet'] + (BACK_S[1] - SH26['feet']) * sm(u)
+        return dict(SH26, x=x, feet=f - hop(0 < u < 1), far=u > 0.5, k=1 - 0.08 * sm(u))
+    if t < SHEEP_IN[0]: return dict(SH26, x=BACK_S[0] + 0.01 * math.sin(t * 0.8), feet=BACK_S[1], far=True, k=0.92)
     if t < SIT[0]:
-        u = lin(t, *SHEEP_IN); x = 0.92 + (0.63 - 0.92) * sm(u)
-        return dict(SH26, x=x, feet=SH26['feet'] + (0.925 - SH26['feet']) * sm(u) - 0.01 * abs(math.sin(t * 11)) * (0 < u < 1))
+        tt = min(t, SHEEP_IN[1]); x = key([(a, b) for a, b, c in SPATH], tt); f = key([(a, c) for a, b, c in SPATH], tt)
+        moving = SHEEP_IN[0] < t < SHEEP_IN[1]; right = tt < SPATH[1][0]
+        far = tt < SPATH[1][0] - 0.2; front = (not far) and f > 0.95
+        return dict(x=x, feet=f - hop(moving), flip=right, far=far, front=front, k=0.92 + 0.08 * lin(tt, SPATH[0][0], SPATH[1][0]))
     u = sm(lin(t, *SIT))
     return dict(x=0.63 + (SIT_S['x'] - 0.63) * u, feet=0.925 + (SIT_S['feet'] - 0.925) * u, flip=False, sy=1 + (SIT_S['sy'] - 1) * u, front=u > 0.5)
 
@@ -115,7 +124,9 @@ def make_frame(n):
     ev = 0.4 + 0.6 * sm(lin(t, 2.0, STACK[1]))
     ni = 0.2 * sm(lin(t, STACK[1], 19.0)) + 0.8 * sm(lin(t, *NIGHT_T))
     dk = 1.0 - sm(lin(t, *UNDARK))
-    e0, e1, e2, e3 = EYES; ey = sm(lin(t, e0, e1)) * (1 - sm(lin(t, e2, e3)))
+    e0, e1, eb, e2, e3 = EYES
+    ey = sm(lin(t, e0, e1)) * (1 - sm(lin(t, e2, e3)))
+    if eb <= t < eb + 0.3: ey *= abs(t - eb - 0.15) / 0.15                # まばたき
     sh = sheep_at(t)
     im = compose26(kids=dict(K=kain_at(t)), sheep=sh, mee=(sh['x'] + 0.05, 0.79) if MEE26[0] <= t < MEE26[1] else None,
                    ktext=tx.get('K'), evening=ev, night=ni, dark=dk, eyes=ey, t=t).convert('RGBA')
