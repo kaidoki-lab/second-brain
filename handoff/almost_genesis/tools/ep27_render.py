@@ -97,7 +97,7 @@ BEATS27 = [
   ('5 おぼえた', dict(kids=dict(Z=dict(Z_GROUND, rot=-4, pose=dict(head=-10, armL=12, armR=12))), log=LOG27, crystal=1.0, kt='……おぼえた', zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), **G27)),
   ('6 かわりであるな', dict(kids=dict(Z=dict(Z_GROUND, pose=dict(face='odoroki', head=8))), zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('odoroki'), t=1.0, glow=1.0, mood='tokui',
                          gtext=[('アベルンの、', 0.09), ('かわりであるな', 0.15)])),
-  ('7 かわりじゃない', dict(kids=dict(Z=dict(Z_GROUND, pose=dict(face='kanashii', head=-8))), zoom=ZR14, eve_kw=E('ikari', tilt=-6, **SIT_E), adamo_kw=A('odoroki'), etext='……かわりじゃない', t=1.0, glow=0.5, mood='konwaku')),
+  ('7 かわりじゃない', dict(kids=dict(Z=dict(Z_GROUND, pose=dict(face='futsu', head=-14))), zoom=ZR14, eve_kw=E('ikari', tilt=-6, **SIT_E), adamo_kw=A('odoroki'), etext='……かわりじゃない', t=1.0, glow=0.5, mood='konwaku')),
   ('8 セッツ', dict(kids=dict(Z=dict(Z_GROUND, x=0.725, feet=0.94, rot=-8, pose=dict(face='warai', head=-10))), zoom=ZR14, hand_front=True, eve_kw=E('kanashii', tilt=14, **NADE27, **SIT_E), adamo_kw=A('futsu'), etext='……セッツ', **G27)),
 ]
 
