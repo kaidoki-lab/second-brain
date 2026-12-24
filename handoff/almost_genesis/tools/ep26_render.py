@@ -58,6 +58,10 @@ def put_eyes(im, g, x=0.88, y=0.66):
 
 # ---- 場所：東の荒れ地（なにもない）。夕方の色 → 夜の色
 BG26 = Image.open(os.path.join(PARTS, 'bg_wasteland.png')).convert('RGB')
+_BGC = {}
+def _bg26():
+    if FW not in _BGC: _BGC[FW] = BG26.resize((FW, FH), Image.LANCZOS).convert('RGBA')
+    return _BGC[FW]
 HORIZON26 = 0.37                                                        # 地平線の高さ（画面の割合）
 def sunset(im, e):
     """空を夕やけの色に（上はうすむらさき、地平線の近くはだいだい）。地面は少しあたたかく"""
@@ -75,7 +79,7 @@ def compose26(kids, sheep=None, mee=None, ktext=None, evening=0.7, night=0.0, da
     FIELD[0] = 0.0; SPROUTS[:] = []; DOLL_ON[0] = False
     set14(D=dict(doll=None), NI=0.0, MO=0.0); ROCK_ON[0] = False
     KID_IMG['K'] = kain_img(dark)
-    bg = BG26.resize((FW, FH), Image.LANCZOS).convert('RGBA')              # 荒れ地の背景 R-03（2026-12-24 まろさん「荒れ地の背景つくろうか」）
+    bg = _bg26().copy()              # 荒れ地の背景 R-03（2026-12-24 まろさん「荒れ地の背景つくろうか」）
     if evening > 0: bg = sunset(bg, evening)
     put_ring(bg, 'back')
     sk = {k: v for k, v in SHEEP17.items() if k not in ('back', 'front')}
