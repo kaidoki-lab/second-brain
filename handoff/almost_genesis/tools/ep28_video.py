@@ -18,20 +18,20 @@ exec(_src[:_src.rindex("\nif __name__ == '__main__':")])
 FPS = 24
 
 # ---- 台本（秒） ----
-VO = {'01': 4.2, '02': 9.2, '03': 12.4, '04': 14.6, '05': 18.0, '06': 25.6}
-WHO = {'01': 'Z', '02': 'A', '03': 'Z', '04': 'A', '05': 'Z', '06': 'Z'}
-TXT = {'01': '……おぼえた', '02': '……いまの、なし', '03': '……おぼえた', '04': 'わすれて！ わすれて！', '05': '……わすれる、って、なに？', '06': '……おぼえた'}
+VO = {'01': 4.2, '07': 6.2, '02': 11.8, '03': 15.0, '04': 17.2, '05': 20.6, '06': 28.2}
+WHO = {'01': 'Z', '07': 'A', '02': 'A', '03': 'Z', '04': 'A', '05': 'Z', '06': 'Z'}
+TXT = {'01': '……おぼえた', '07': 'じゃあ、これも、おぼえて！', '02': '……いまの、なし', '03': '……おぼえた', '04': 'わすれて！ わすれて！', '05': '……わすれる、って、なに？', '06': '……おぼえた'}
 WHISPERS = ()
 def wav_len(p):
     with wave.open(p) as w: return w.getnframes() / w.getframerate()
 VLEN = {k: wav_len(os.path.join(VOICE, k + '.wav')) for k in VO}
 SHEEP_T = (0.4, 9.0)                                   # 羊がとことこ横切る
-CRYS = [(3.6, 4.0, 5.4, 5.9), (11.8, 12.2, 13.4, 13.9), (25.0, 25.4, 28.0, 28.6)]   # 結晶が光る（3回）
-JUMP = (7.0, 7.7); SIT_T = 7.9                         # ぴょん → つるっ → どてっ（しりもち）
-UP_T = (13.2, 13.9); WAVE = (13.9, 16.8)               # 立ちあがる、手をぶんぶん
-KASHIGE = 17.6                                         # セッツ、首をかしげる
-GAKKURI = 21.2; KUSU = 22.4                            # アダモがっくり、イブルくすっ
-LOOK_E = 24.4                                          # セッツがイブルを見る
+CRYS = [(3.6, 4.0, 5.4, 5.9), (14.4, 14.8, 16.0, 16.5), (27.6, 28.0, 30.6, 31.2)]   # 結晶が光る（3回）
+JUMP = (9.6, 10.3); SIT_T = 10.5; BOAST = (6.0, 9.0)   # アダモ、むねをはって「じゃあ、これも」→                        # ぴょん → つるっ → どてっ（しりもち）
+UP_T = (15.8, 16.5); WAVE = (16.5, 19.4)               # 立ちあがる、手をぶんぶん
+KASHIGE = 20.2                                         # セッツ、首をかしげる
+GAKKURI = 23.8; KUSU = 25.0                            # アダモがっくり、イブルくすっ
+LOOK_E = 27.0                                          # セッツがイブルを見る
 BGM_TAIL = 3.0
 BGM_START = (VO['06'] + VLEN['06'] * SPEED + 1.4) / SPEED + 0.12
 END = (BGM_START + BGM_TAIL) * SPEED
@@ -61,7 +61,8 @@ def env(e, t): return float(np.interp(t, np.arange(len(e)) / 100, e))
 
 def adamo_state(t):
     talk = env(AENV, t)
-    if t < JUMP[0] - 0.5: kw = A('futsu', rot=1.5 * math.sin(t * 1.1))
+    if t < BOAST[0]: kw = A('futsu', rot=1.5 * math.sin(t * 1.1))
+    elif t < JUMP[0] - 0.5: kw = A('warai', sy=1 + 0.04 * win(t, BOAST[0], JUMP[0] - 0.5, 0.3), rot=6 * win(t, BOAST[0], JUMP[0] - 0.5, 0.3))   # むねをはる
     elif t < JUMP[0]: kw = A('warai', sy=1 - 0.08 * win(t, JUMP[0] - 0.5, JUMP[0], 0.2), rot=-4)                 # かまえる
     elif t < SIT_T:                                                                       # ぴょん → つるっ
         u = (t - JUMP[0]) / (SIT_T - JUMP[0]); kw = A('warai' if u < 0.6 else 'odoroki', dy=-0.12 * 4 * u * (1 - u) * 1.3, rot=-8 + 14 * u, legR=(40, 0, 0), legL=(-30, 0, 0))
@@ -94,8 +95,8 @@ def sheep_state(t):
 def settsu_state(t):
     talk = env(ZENV, t); pose = dict(face='futsu'); rot = 0.0
     sh = sheep_state(t)
-    if t < JUMP[0] and sh: pose['head'] = max(-12, min(12, (sh['x'] - Z28['x']) * -40))     # 羊を目で追う
-    elif SIT_T <= t < UP_T[0]: pose['head'] = 8                                             # アダモを見る
+    if t < BOAST[0] and sh: pose['head'] = max(-12, min(12, (sh['x'] - Z28['x']) * -40))     # 羊を目で追う
+    elif BOAST[0] <= t < UP_T[0]: pose['head'] = 8                                             # アダモを見る
     elif WAVE[0] <= t < KASHIGE: pose['head'] = 6
     elif KASHIGE <= t < GAKKURI + 0.5:                                                     # 首をかしげる
         u = key([(KASHIGE, 0.0), (KASHIGE + 0.4, 1.0)], t); pose['head'] = -16 * u; rot = -12 * u
