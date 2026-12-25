@@ -62,10 +62,10 @@ def env(e, t): return float(np.interp(t, np.arange(len(e)) / 100, e))
 def adamo_state(t):
     talk = env(AENV, t)
     if t < BOAST[0]: kw = A('futsu', rot=1.5 * math.sin(t * 1.1))
-    elif t < JUMP[0] - 0.5: kw = A('warai', sy=1 + 0.04 * win(t, BOAST[0], JUMP[0] - 0.5, 0.3), rot=6 * win(t, BOAST[0], JUMP[0] - 0.5, 0.3))   # むねをはる
-    elif t < JUMP[0]: kw = A('warai', sy=1 - 0.08 * win(t, JUMP[0] - 0.5, JUMP[0], 0.2), rot=-4)                 # かまえる
+    elif t < JUMP[0] - 0.5: kw = A('oowarai', sy=1 + 0.04 * win(t, BOAST[0], JUMP[0] - 0.5, 0.3), rot=6 * win(t, BOAST[0], JUMP[0] - 0.5, 0.3))   # むねをはる
+    elif t < JUMP[0]: kw = A('oowarai', sy=1 - 0.08 * win(t, JUMP[0] - 0.5, JUMP[0], 0.2), rot=-4)                 # かまえる
     elif t < SIT_T:                                                                       # ぴょん → つるっ
-        u = (t - JUMP[0]) / (SIT_T - JUMP[0]); kw = A('warai' if u < 0.6 else 'odoroki', dy=-0.12 * 4 * u * (1 - u) * 1.3, rot=-8 + 14 * u, legR=(40, 0, 0), legL=(-30, 0, 0))
+        u = (t - JUMP[0]) / (SIT_T - JUMP[0]); kw = A('oowarai' if u < 0.6 else 'odoroki', dy=-0.12 * 4 * u * (1 - u) * 1.3, rot=-8 + 14 * u, legR=(40, 0, 0), legL=(-30, 0, 0))
     elif t < UP_T[0]:                                                                     # どてっ（しりもち）
         s = t - SIT_T; sq = 0.78 - 0.06 * math.exp(-s / 0.1) * math.cos(s * 25)
         kw = A('odoroki' if t < VO['02'] - 0.3 or t > VO['03'] else 'konwaku', sy=sq, legR=(70, 0, 0), legL=(-70, 0, 0))

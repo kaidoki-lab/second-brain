@@ -34,7 +34,7 @@ WAVE_A = dict(arm_out=(-150, -20, 0), dx=0.04)                               # �
 BEATS28 = [
   ('1 あさ', dict(kids=dict(Z=Z28), sheep=dict(x=0.30, feet=0.99, flip=True), zoom=ZR14, eve_kw=E('futsu', **SIT_E), adamo_kw=A('futsu'), **G28)),
   ('2 おぼえた', dict(kids=dict(Z=dict(Z28, pose=dict(head=8))), sheep=dict(x=0.40, feet=0.99, flip=True), crystal=1.0, kt='……おぼえた', zoom=ZR14, eve_kw=E('futsu', **SIT_E), adamo_kw=A('futsu'), **G28)),
-  ('3a ぴょん', dict(kids=dict(Z=Z28), zoom=ZR14, eve_kw=E('futsu', **SIT_E), adamo_kw=A('warai', **JUMP_A), **G28)),
+  ('3a ぴょん', dict(kids=dict(Z=Z28), zoom=ZR14, eve_kw=E('futsu', **SIT_E), adamo_kw=A('oowarai', **JUMP_A), **G28)),
   ('3b いまの、なし', dict(kids=dict(Z=dict(Z28, pose=dict(head=8))), zoom=ZR14, eve_kw=E('odoroki', **SIT_E), adamo_kw=A('konwaku', **FALL_A), atext='……いまの、なし', **G28)),
   ('4 おぼえた', dict(kids=dict(Z=dict(Z28, pose=dict(head=-8))), crystal=1.0, kt='……おぼえた', zoom=ZR14, eve_kw=E('futsu', **SIT_E), adamo_kw=A('odoroki', **FALL_A), **G28)),
   ('5 わすれて！', dict(kids=dict(Z=Z28), zoom=ZR14, eve_kw=E('futsu', **SIT_E), adamo_kw=A('odoroki', **WAVE_A), atext='わすれて！ わすれて！', **G28)),
