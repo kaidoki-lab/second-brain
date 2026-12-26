@@ -27,7 +27,8 @@ def wav_len(p):
     with wave.open(p) as w: return w.getnframes() / w.getframerate()
 VLEN = {k: wav_len(os.path.join(VOICE, k + '.wav')) for k in VO}
 PEEK_T = (4.4, 5.4)                     # ヘビが石のすきまから出る
-DARK1 = (10.4, 13.0)                    # 黒がじわっ
+DARK1 = (10.4, 13.0)
+FLICK = (12.6, 20.3)              # 舌をちろちろっと出す（声のないとき）                    # 黒がじわっ
 EAR_T = (13.0, 14.2)                    # 耳もとへ
 KNEAD = (20.6, 26.0)                    # こねる（早回し）
 AWAY = (21.0, 22.0)                     # ヘビ、少しはなれて見ている
@@ -74,13 +75,14 @@ WATCH = dict(pts=SN(0.86, 0.80, [(0.865, 0.83), (0.88, 0.86), (0.90, 0.89), (0.9
 def snake_at(t):
     """(ヘビ, 石の手前か)"""
     sw = lambda p: [(x + 0.004 * math.sin(t * 2.2 + i), y) for i, (x, y) in enumerate(p)]
-    st = env(SENV, t)
+    # 舌：声に合わせて出し入れしない（2026-12-26 まろさん「ヘビのしたのでかたおかしい」）。しゃべっていないときに、ちろちろっと2回だけ
+    st = sum(math.sin(math.pi * min(1.0, max(0.0, (t - f0) / 0.18))) for f0 in FLICK for f0 in (f0, f0 + 0.3))
     if t < PEEK_T[0]: return None, False
     if t < EAR_T[0]:
         u = sm(lin(t, *PEEK_T)); pts = [(x, y + 0.10 * (1 - u)) for x, y in PEEK['pts']]
-        return dict(pts=sw(pts), expr='warudakumi' if t > DARK1[0] else 'futsu', tongue=0.6 * st), False
+        return dict(pts=sw(pts), expr='warudakumi' if t > DARK1[0] else 'futsu', tongue=st), False
     if t < AWAY[0]:
-        u = sm(lin(t, *EAR_T)); return dict(EAR, pts=sw(lerp_pts(PEEK['pts'], EAR['pts'], u)), tongue=0.4 * st), u > 0.3
+        u = sm(lin(t, *EAR_T)); return dict(EAR, pts=sw(lerp_pts(PEEK['pts'], EAR['pts'], u)), tongue=st), u > 0.3
     if t < BLOW_T[0]:
         u = sm(lin(t, *AWAY)); return dict(WATCH, pts=sw(lerp_pts(EAR['pts'], WATCH['pts'], u))), True
     if t < HIDE_T[0]:
