@@ -43,3 +43,8 @@ for name, (x, y) in FACES.items():
     m = nd.binary_dilation(m, iterations=1)
     al = np.array(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7)))
     f = Image.fromarray(np.dstack([c, al]).astype(np.uint8)); f.save(f'parts/settsu_face_{name}.png'); print('face', name, f.size)
+# 29話目：体から出てくる結晶（光る部品の、水色の結晶）
+c = a[905:1025, 960:1030]; cbg = (c.min(-1) > 225) & ((c.max(-1) - c.min(-1)) < 25)
+cl, _ = nd.label(~cbg); ids, cnt = np.unique(cl, return_counts=True); cnt[ids == 0] = 0; cm = nd.binary_fill_holes(cl == ids[cnt.argmax()])
+cal = np.array(Image.fromarray((cm * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7)))
+cp = Image.fromarray(np.dstack([c, cal]).astype(np.uint8)); cp = cp.crop(cp.getbbox()); cp.save('parts/settsu_crystal_piece.png'); print('crystal_piece', cp.size)
