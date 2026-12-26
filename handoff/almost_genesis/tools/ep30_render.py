@@ -1,7 +1,8 @@
-"""30話目「かべ」の絵（東の荒れ地、夕方〜夜）。26話目の ep26_render.py（荒れ地・石の囲い・カインコ・羊・札）を使う。
+"""30話目「じゅうにん」の絵（東の荒れ地、夕方）。26話目の ep26_render.py（荒れ地・石の囲い・カインコ・羊・札）を使う。
 使い方: python ep30_render.py 部品フォルダ 出力フォルダ [--scale 0.5] [--only=1,2]
-  カインコが石をつみたす → 石のすきまからヘビ「りっぱな、まちだねえ」→ 黒がじわっ →「でも、かべが、ひくいねえ」
-  →「……だれか、入ってきちゃうよ？」→ 石をどんどん高く（黒がのぼる）→ 夜、羊は外「メェ」→ 中から「……これで、だいじょうぶ」
+  案2（2026-12-26）：ヘビ「りっぱな、まちだねえ。……でも、だれもいない」→ 黒がじわっ →「つくれば、いいじゃない。ゴッドンみたいに」
+  → 泥人形をこねる（黒がのぼる）→ ヘビが息をふきかける、目がぱちっ → 立ち上がる、ログは _ だけ →「……ぼくの、まち」
+  案1「かべ」の put_wall（囲いを上へ重ねる）は、次のカインコの回（まちをかくす）で使う
 """
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,8 +38,52 @@ def put_snake30(im):
     pts = [(x * FW, y * FH) for x, y in s['pts']]
     SNAKE_LAST[0] = put_snake(im, head=s['pts'][0], pts=pts, expr=s.get('expr', 'futsu'), head_rot=s.get('head_rot', 0.0), tongue=s.get('tongue', 0.0))
 
-def compose30(kids, sheep=None, mee=None, ktext=None, stext=None, evening=0.7, night=0.0, dark=0.0, tag=1.0, t=1.0, snake_front=False, tag_y=None):
-    """26話目の compose26 と同じ順に描く。囲いは put_wall（高くなる）。ヘビは手前の石のうしろ（snake_front で石の上）"""
+# ---- 泥人形（16話目の兄弟のおもちゃ、首つきの絵）。made：こねている途中（下から形になる）、rot：-90 で寝ている、eyes：目の光（ヘビと同じ赤）
+MUD = Image.open(os.path.join(PARTS, 'prop_mud_doll.png')).convert('RGBA')
+MUD_EYES = ((352, 228), (577, 245))
+DOLL30 = [None]                                                         # dict(x, feet, h, made, rot, eyes, sy)
+def put_doll30(im):
+    d = DOLL30[0]
+    if not d: return
+    h = FH * d.get('h', 0.075); k = h / MUD.height; src = MUD.copy()
+    e = d.get('eyes', 0.0)
+    if e > 0:                                                           # 目の穴に赤い光
+        L = Image.new('RGBA', src.size); dr = ImageDraw.Draw(L)
+        for ex, ey in MUD_EYES:
+            for r, a in ((60, 70), (34, 150), (16, 255)): dr.ellipse((ex - r, ey - r, ex + r, ey + r), fill=(255, 70, 40, int(a * e)))
+        src.alpha_composite(L.filter(ImageFilter.GaussianBlur(6)))
+    m = d.get('made', 1.0)
+    if m < 1:                                                           # こねている途中：下から形になる、上はまだ土のかたまり
+        a = np.array(src); cut = int(src.height * (1 - m)); a[:cut, :, 3] = 0; src = Image.fromarray(a)
+    img = src.resize((max(2, int(src.width * k)), max(2, int(src.height * k * d.get('sy', 1.0)))), Image.LANCZOS)
+    rot = d.get('rot', 0.0); ya = 0
+    if rot: h0 = img.height; img = img.rotate(rot, resample=Image.BICUBIC, expand=True); ya = (img.height - h0) / 2 if abs(rot) < 45 else 0
+    X, Y = FW * d['x'], FH * d['feet']
+    im.alpha_composite(img, (int(X - img.width / 2), int(Y - img.height + ya)))
+
+def log_empty(im, a=1.0, cursor=True):
+    """左下のログの枠。何も書かれない（カーソル _ がちかちかするだけ）"""
+    if a <= 0: return im
+    f = ImageFont.truetype(MONO, int(FW * 0.030)); lh = int(FW * 0.044)
+    x0, y1 = int(FW * 0.04), int(FH * 0.975); w = int(FW * 0.66); h = lh * 3 + int(lh * 0.5)
+    L = Image.new('RGBA', im.size); dr = ImageDraw.Draw(L)
+    dr.rectangle((x0, y1 - h, x0 + w, y1), fill=(20, 20, 24, int(120 * a)))
+    if cursor: dr.text((x0 + lh * 0.3, y1 - int(lh * 0.35)), '[SYSTEM] _', font=f, fill=(255, 214, 90, int(255 * a)), anchor='ls')
+    return Image.alpha_composite(im.convert('RGBA'), L)
+
+BREATH = [None]                                                         # (x0, y0, x1, y1, u)：ヘビの息（ふうっ）
+def put_breath(im):
+    if not BREATH[0]: return
+    x0, y0, x1, y1, u = BREATH[0]; L = Image.new('RGBA', im.size); dr = ImageDraw.Draw(L)
+    for i in range(14):
+        v = (u * 1.4 - i * 0.05)
+        if not (0 < v < 1): continue
+        x = FW * (x0 + (x1 - x0) * v); y = FH * (y0 + (y1 - y0) * v + 0.01 * math.sin(i * 1.7 + v * 6)); r = FW * (0.008 + 0.012 * v)
+        dr.ellipse((x - r, y - r, x + r, y + r), fill=(220, 255, 245, int(230 * (1 - v * 0.7))))
+    im.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.004)))
+
+def compose30(kids, sheep=None, mee=None, ktext=None, stext=None, evening=0.7, night=0.0, dark=0.0, tag=1.0, t=1.0, snake_front=False, log=0.0, cursor=True):
+    """26話目の compose26 と同じ順に描く。ヘビは手前の石のうしろ（snake_front で石の上）、人形はカインコの手前"""
     setup23(kids, sheep, mee)
     FIELD[0] = 0.0; SPROUTS[:] = []; DOLL_ON[0] = False
     set14(D=dict(doll=None), NI=0.0, MO=0.0); ROCK_ON[0] = False
@@ -47,44 +92,43 @@ def compose30(kids, sheep=None, mee=None, ktext=None, stext=None, evening=0.7, n
     if evening > 0: bg = sunset(bg, evening)
     sk = {k: v for k, v in SHEEP17.items() if k not in ('back', 'front', 'far', 'out')}
     put_wall(bg, 'back')
-    if SHEEP17 and not SHEEP17.get('front') and not SHEEP17.get('out'): put_sheep(bg, **sk)
+    if SHEEP17: put_sheep(bg, **sk)
     if 'K' in KIDS: put_kid(bg, 'K', **KIDS['K'])
     if not snake_front: put_snake30(bg)
     put_held(bg); put_wall(bg, 'front')
+    put_doll30(bg)                                                     # 人形は囲いの手前（よく見えるように）
     if snake_front: put_snake30(bg)
-    if SHEEP17 and SHEEP17.get('out'): put_sheep(bg, **sk)              # かべの外（手前）
-    put_mee(bg)
+    put_breath(bg); put_mee(bg)
     KID_IMG['K'] = _K0
     im = bg
     if night > 0:
         n0 = NIGHT[0]; NIGHT[0] = NIGHT22 * night; im = graded(im); NIGHT[0] = n0
     im = im.convert('RGBA'); name_tag(im, tag)
     if ktext:
-        if WALL[0] >= 2:                                                # かべの中から声だけ：フキダシはかべの上から
-            balloon(im, ktext, (FW * 0.50, FH * (RING26['feet'] - WALL_STEP * WALL[0] - 0.12)), FH * 0.50, size=0.055)
-        else:
-            (m, top) = KID_LAST['K']; KID_LAST['K'] = (m, top - FH * 0.06); kid_balloon(im, 'K', ktext)
+        (m, top) = KID_LAST['K']; KID_LAST['K'] = (m, top - FH * 0.06); kid_balloon(im, 'K', ktext)
     if stext and SNAKE_LAST[0]:
         (mx, my), top = SNAKE_LAST[0]; balloon(im, stext, (min(max(mx, FW * 0.30), FW * 0.70), my), max(top, FH * 0.30), size=min(0.06, 0.80 / len(stext)))
+    im = log_empty(im, log, cursor)
     return im
 
 # ---- 30話目の静止画 ----
-K30 = dict(x=0.44, feet=0.90)
-SH30 = dict(x=0.62, feet=0.88, flip=True, k=0.85)                         # 羊は囲いの中（奥）
-def SN(hx, hy, body):
-    return [(hx, hy)] + body
+K30 = dict(x=0.40, feet=0.90)
+SH30 = dict(x=0.66, feet=0.87, flip=True, k=0.85)                         # 羊は囲いの中（奥）
+def SN(hx, hy, body): return [(hx, hy)] + body
 PEEK = dict(pts=SN(0.80, 0.83, [(0.805, 0.86), (0.82, 0.89), (0.84, 0.92), (0.86, 0.95)]), expr='futsu', tongue=0.6)        # 石のすきまから
-TOP = dict(pts=SN(0.72, 0.75, [(0.73, 0.78), (0.76, 0.80), (0.80, 0.81), (0.84, 0.82), (0.88, 0.84)]), expr='warudakumi')  # 石の上
-EAR = dict(pts=SN(0.60, 0.64, [(0.61, 0.68), (0.64, 0.72), (0.68, 0.75), (0.73, 0.78), (0.78, 0.80), (0.84, 0.82)]), expr='warudakumi', head_rot=-10, tongue=0.4)   # 耳もとへ
+EAR = dict(pts=SN(0.56, 0.66, [(0.57, 0.70), (0.60, 0.74), (0.64, 0.77), (0.70, 0.80), (0.76, 0.82), (0.84, 0.84)]), expr='warudakumi', head_rot=-10, tongue=0.4)   # 耳もとへ
+BLOW = dict(pts=SN(0.74, 0.84, [(0.76, 0.87), (0.80, 0.885), (0.85, 0.89), (0.90, 0.90), (0.96, 0.91)]), expr='warudakumi', head_rot=-20)   # 人形に息
+D_LIE = dict(x=0.60, feet=0.985, h=0.11, rot=-90)                       # 地面に寝かせた人形
+D_UP = dict(x=0.80, feet=0.975, h=0.11)
 BEATS30 = [
-  ('1 つみたす', dict(kids=dict(K=dict(K30, x=0.30, rot=10)), sheep=SH30, evening=0.6, held=(0.27, 0.86))),
-  ('2 りっぱな', dict(kids=dict(K=dict(K30, x=0.38)), sheep=SH30, evening=0.65, snake=PEEK, stext='りっぱな、まちだねえ')),
-  ('3 じわっ', dict(kids=dict(K=dict(K30, x=0.38)), sheep=SH30, evening=0.7, dark=(0.35), snake=dict(PEEK, expr='warudakumi'))),
-  ('4 ひくいねえ', dict(kids=dict(K=dict(K30, x=0.38)), sheep=SH30, evening=0.75, dark=0.4, snake=TOP, snake_front=True, stext='でも、かべが、ひくいねえ')),
-  ('5 入ってきちゃう', dict(kids=dict(K=dict(K30, x=0.42)), sheep=SH30, evening=0.8, dark=0.55, snake=EAR, snake_front=True, stext='……だれか、入ってきちゃうよ？')),
-  ('6 たかく', dict(kids=dict(K=dict(K30, x=0.40, rot=8)), sheep=dict(SH30, x=0.66), evening=0.95, night=0.3, dark=0.85, wall=2.0, held=(0.27, 0.73), snake=dict(TOP, pts=SN(0.88, 0.76, [(0.89, 0.79), (0.92, 0.81), (0.96, 0.82)])), snake_front=True)),
-  ('7 メェ', dict(kids=dict(K=dict(K30, x=0.46)), sheep=dict(x=0.84, feet=0.995, flip=True, k=0.9, out=True), evening=1.0, night=1.0, dark=0.9, wall=4.5, mee=(0.82, 0.86))),
-  ('8 だいじょうぶ', dict(kids=dict(K=dict(K30, x=0.46)), sheep=dict(x=0.84, feet=0.995, flip=True, k=0.9, out=True), evening=1.0, night=1.0, dark=0.9, wall=4.5, ktext='……これで、だいじょうぶ')),
+  ('1 ふたりだけ', dict(kids=dict(K=K30), sheep=SH30, evening=0.6)),
+  ('2 だれもいない', dict(kids=dict(K=K30), sheep=SH30, evening=0.65, snake=PEEK, stext='りっぱな、まちだねえ。……でも、だれもいない')),
+  ('3 じわっ', dict(kids=dict(K=dict(K30, rot=6)), sheep=SH30, evening=0.7, dark=0.35, snake=dict(PEEK, expr='warudakumi'))),
+  ('4 ゴッドンみたいに', dict(kids=dict(K=dict(K30, rot=6)), sheep=SH30, evening=0.75, dark=0.4, snake=EAR, snake_front=True, stext='つくれば、いいじゃない。ゴッドンみたいに')),
+  ('5 こねる', dict(kids=dict(K=dict(K30, x=0.36, rot=16)), sheep=SH30, evening=0.8, dark=0.7, doll=dict(D_LIE, made=0.6))),
+  ('6 ぱちっ', dict(kids=dict(K=dict(K30, x=0.36)), sheep=SH30, evening=0.85, dark=0.75, doll=dict(D_LIE, eyes=1.0), snake=BLOW, snake_front=True, breath=(0.71, 0.86, 0.62, 0.955, 0.8))),
+  ('7 たちあがる', dict(kids=dict(K=dict(K30, x=0.36)), sheep=SH30, evening=0.9, dark=0.75, doll=dict(D_UP, eyes=1.0), log=1.0)),
+  ('8 ぼくの、まち', dict(kids=dict(K=dict(K30, x=0.36, rot=-4)), sheep=dict(SH30, x=0.70), evening=0.95, dark=0.75, doll=dict(D_UP, eyes=0.7), log=1.0, ktext='……ぼくの、まち')),
 ]
 
 if __name__ == '__main__':
@@ -95,6 +139,7 @@ if __name__ == '__main__':
     for k, (name, g) in enumerate(BEATS30):
         if sel is not None and k not in sel: continue
         g = dict(g); STONES[0] = NST; HELD26[0] = g.pop('held', None); WALL[0] = g.pop('wall', 0.0); SNAKE30[0] = g.pop('snake', None)
+        DOLL30[0] = g.pop('doll', None); BREATH[0] = g.pop('breath', None)
         im = compose30(**g).convert('RGB')
         im.save(os.path.join(OUT, f'beat_{k:02d}.png')); shots.append((name, im)); print(name, flush=True)
     cols = 4; tw, th = FW // 4, FH // 4; rows = (len(shots) + cols - 1) // cols
