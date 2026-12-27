@@ -26,16 +26,18 @@ def sheep_old(u):
     a[..., :3] = a[..., :3] * (1 - 0.7 * u) + (g * 0.35 + 165) * 0.7 * u
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
-def put_inside(bg, night=0.0):
-    """屋根の下：囲いの奥の石、天井の暗がり、すきまからの光（昼）"""
-    a = np.array(bg.convert('RGB')).astype(np.float32) * (0.42 - 0.22 * night) + np.array([14, 8, 6]) * 0.5
-    im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).convert('RGBA')
-    WALL0 = WALL[0]; WALL[0] = 4.5; put_wall(im, 'back'); WALL[0] = WALL0
-    a = np.array(im).astype(np.float32); H = a.shape[0]
-    yy = np.linspace(0, 1, H)[:, None, None]; top = np.clip((0.50 - yy) / 0.30, 0, 1) ** 1.1       # 天井ほど暗い
-    a[..., :3] = a[..., :3] * (1 - 0.85 * top) + np.array([10, 6, 5]) * 0.85 * top
-    a[..., :3] *= (1 - 0.35 * night)
-    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+BG_IN = Image.open(os.path.join(PARTS, 'bg_town_inside.png')).convert('RGB')     # R-04 屋根の下のまち（2026-12-27）
+_BGI = {}
+def put_inside(bg=None, night=0.0):
+    """屋根の下のまち（R-04 の絵）。夜は暗く、青っぽく。さしこむ光は絵の中にある"""
+    k = (FW, round(night, 2))
+    if k not in _BGI:
+        a = np.array(BG_IN.resize((FW, FH), Image.LANCZOS)).astype(np.float32)
+        if night > 0:
+            g = a.mean(2, keepdims=True); a = a * (1 - 0.5 * night) + g * 0.5 * night
+            a = a * (1 - 0.72 * night) + np.array([10, 12, 24]) * 0.72 * night
+        _BGI[k] = Image.fromarray(a.clip(0, 255).astype(np.uint8)).convert('RGBA')
+    return _BGI[k].copy()
 SHAFTS = ((0.22, 0.6), (0.47, 1.0), (0.78, 0.7))                        # すきまの光（x、強さ）
 def put_shafts(im, a=1.0):
     if a <= 0: return
@@ -88,7 +90,6 @@ def compose32(kids, sheep=None, ktext=None, stext=None, night=0.0, shafts=1.0, f
     KID_IMG['K'] = _K0
     if face: put_face(im, *face)
     put_snake30(im)
-    put_shafts(im, shafts * (1 - night))
     globals()['SHEEP'] = _SH0
     name_tag(im, tag)
     if ktext:
