@@ -13,30 +13,32 @@ def _p(parts, n):
 def _sc(im, k): return im if k == 1 else im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
 W, H = 560, 1000
 PORT = (265, 330); FACE_K = 1.27; HAND_K = 1.28
-LEG_SX, ARM_SX = 1.45, 1.4                                              # 足と腕は、全身図より細く描かれているので横にふとらせる
-LEG = {'l': (117, 612), 'r': (262, 612)}; FOOT = {'l': (78, 848), 'r': (267, 848)}
-ARM = {'l': ((72, 12), (72, 392)), 'r': ((93, 12), (455, 392))}         # (部品の肩の点, 全身図の肩の点)
-HAND = {'l': (66, 660), 'r': (462, 660)}
+LEG_SX, ARM_SX = 1.3, 1.0                                               # 横の倍率（1 でシートのまま）
+LEG = {'l': (119, 615), 'r': (304, 619)}; LEG_CORE = {'l': 86, 'r': 41};   # 足の部品の、つつのまん中（横にふとらせるときの軸）
+FOOT = {'l': (167, 968), 'r': (365, 968)}; FOOT_K = 1.07      # 足先は (まん中, 下のはし)
+ARM = {'l': ((87, 25), (87, 371)), 'r': ((83, 21), (454, 367))}; ARM_BASE = {'l': 0, 'r': 4}; ARM_SY = 1.12   # (部品の肩の玉のまん中, 全身図での位置)。腕は全身図のほうが長いので縦にのばす
+HAND = {'l': (70, 660), 'r': (444, 662)}
 SHO = {'l': (22, 221), 'r': (350, 218)}
 BODY = (90, 54)
-def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', head=0.0, pad=260):
+def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', head=0.0, pad=260, raw=False):
     c = Image.new('RGBA', (W + pad * 2, H + pad)); O = (pad, pad)
     at = lambda im, x, y: c.alpha_composite(im, (int(O[0] + x), int(O[1] + y)))
     def wide(im, k): return im.resize((int(im.width * k), im.height), Image.LANCZOS)
     for s in 'lr':
-        lg = _p(parts, 'leg_' + s); lw = wide(lg, LEG_SX); at(lw, LEG[s][0] + lg.width / 2 - lw.width / 2, LEG[s][1])
-    for s in 'lr': at(_p(parts, 'foot_' + s), *FOOT[s])
+        lg = _p(parts, 'leg_' + s); lw = wide(lg, LEG_SX); cx = LEG_CORE[s]; at(lw, LEG[s][0] + cx - cx * LEG_SX, LEG[s][1])
+    for s in 'lr':
+        ft = _sc(_p(parts, 'foot_' + s), FOOT_K); at(ft, FOOT[s][0] - ft.width / 2, FOOT[s][1] - ft.height)
     for s, ang, hand in (('l', armL, handL), ('r', armR, handR)):
-        a0 = _p(parts, 'arm_' + s); a = wide(a0, ARM_SX); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
-        (ax, ay), (tx, ty) = ARM[s]; ax *= ARM_SX; hx, hy = HAND[s]
+        a0 = _p(parts, 'arm_' + s); a = a0.resize((int(a0.width * ARM_SX), int(a0.height * ARM_SY)), Image.LANCZOS); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
+        (ax, ay), (tx, ty) = ARM[s]; ax *= ARM_SX; ay *= ARM_SY; hx, hy = HAND[s]
         R = 700; L = Image.new('RGBA', (R * 2, R * 2))                    # 肩の点がまん中
         L.alpha_composite(a, (int(R - ax), int(R - ay)))
         L.alpha_composite(hd, (int(R + hx - tx - hd.width / 2), int(R + hy - ty - hd.height / 2)))
-        r = ang if s == 'r' else -ang
+        r = ARM_BASE[s] + (ang if s == 'r' else -ang)
         if r: L = L.rotate(r, resample=Image.BICUBIC, center=(R, R))
         c.alpha_composite(L, (int(O[0] + tx - R), int(O[1] + ty - R)))
     at(_p(parts, 'body'), *BODY)
     f = _sc(_p(parts, 'face_' + face), FACE_K); at(f, PORT[0] - f.width / 2, PORT[1] - f.height / 2)
     for s in 'lr': at(_p(parts, 'shoulder_' + s), *SHO[s])
     if head: c = c.rotate(head, resample=Image.BICUBIC, center=(O[0] + W / 2, O[1] + H))
-    return c.crop(c.getbbox())
+    return c if raw else c.crop(c.getbbox())
