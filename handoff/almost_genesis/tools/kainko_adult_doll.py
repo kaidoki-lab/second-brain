@@ -24,7 +24,17 @@ HAND = {'l': (70, 660), 'r': (420, 662)}
 ARM2_K = 0.53; ARM2_SY = 0.85                                          # 腕の太さと、縦のちぢめ（まろさん「うでを少し短く」）
 ARM2_UP = {'l': ((150, 42), (145, 268)), 'r': ((87, 42), (85, 268))}
 ARM2_LO = {'l': ((121, 49), (122, 330)), 'r': ((67, 49), (73, 324))}
-HAND_OFF = {'l': (-4, 40), 'r': (4, 40)}                               # 手首から手のまん中まで
+HAND_OFF = {'l': (-4, -12), 'r': (4, -12)}                              # 手首から手の上のはしまで
+def _hand(parts, s, hand):
+    # シートの手は左右とも同じ向き（親指が画面の右）。画面の左の腕はそのまま、右の腕は左右反転（まろさん「左手が2本ある感じ」）
+    # ゆびさす手は、指が腕の先の向き（たらすと下）になるように回す
+    k = ('hand', parts, s, hand)
+    if k not in _C:
+        h = _sc(_p(parts, f'hand_l_{hand}'), HAND_K)
+        if hand == 'point': h = h.rotate(-90, expand=True, resample=Image.BICUBIC)
+        if s == 'r': h = h.transpose(Image.FLIP_LEFT_RIGHT)
+        _C[k] = h
+    return _C[k]
 ELB_BASE = {'l': 0, 'r': 0}
 SHO = {'l': (42, 212), 'r': (358, 212)}
 HOLE = {'l': (72, 178, 50, 17), 'r': (76, 180, 56, 17)}               # 肩あての下の暗いあな（まん中 x, y, 横半径, 縦半径）。腕の玉はここに入る
@@ -58,10 +68,10 @@ def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', h
     def L_arms():
         for s, ang, elb, hand in (('l', armL, elbowL, handL), ('r', armR, elbowR, handR)):
             k = ARM2_K; ky = k * ARM2_SY; sq = lambda im: im.resize((int(im.width * k), int(im.height * ky)), Image.LANCZOS)
-            up = sq(_p(parts, 'armup_' + s)); lo = sq(_p(parts, 'armlo_' + s)); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
+            up = sq(_p(parts, 'armup_' + s)); lo = sq(_p(parts, 'armlo_' + s)); hd = _hand(parts, s, hand)
             (ux, uy), (ex, ey) = [(x * k, y * ky) for x, y in ARM2_UP[s]]; (lx, ly), (wx, wy) = [(x * k, y * ky) for x, y in ARM2_LO[s]]
             R = 600; F = Image.new('RGBA', (R * 2, R * 2))                 # ひじから先（ひじの玉がまん中）
-            F.alpha_composite(hd, (int(R + wx - lx - hd.width / 2 + HAND_OFF[s][0]), int(R + wy - ly - hd.height / 2 + HAND_OFF[s][1])))
+            F.alpha_composite(hd, (int(R + wx - lx - hd.width / 2 + HAND_OFF[s][0]), int(R + wy - ly + HAND_OFF[s][1])))   # 手の上のはしを手首に
             F.alpha_composite(lo, (int(R - lx), int(R - ly)))
             e = ELB_BASE[s] + (elb if s == 'l' else -elb)                   # elbow +：手が体のまん中のほうへ上がる
             if e: F = F.rotate(e, resample=Image.BICUBIC, center=(R, R))
