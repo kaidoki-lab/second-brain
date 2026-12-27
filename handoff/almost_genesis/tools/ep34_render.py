@@ -17,13 +17,13 @@ def put_breath(im, x0, y0, x1, y1, u, t=0.0):
     """ヘビの光る息：口から人形の顔へ、光のつぶがながれる"""
     if u <= 0: return
     L = Image.new('RGBA', im.size); d = ImageDraw.Draw(L); rng = np.random.default_rng(3)
-    for i in range(40):
-        p = (i / 40 + t * 0.6) % 1.0
+    for i in range(18):
+        p = (i / 18 + t * 0.6) % 1.0
         if p > u: continue
         x = x0 + (x1 - x0) * p + 0.012 * math.sin(p * 9 + i); y = y0 + (y1 - y0) * p + 0.008 * math.sin(p * 7 + i * 2)
-        r = FW * (0.007 + 0.009 * rng.random()); al = int(255 * min(1.0, 1.4 - abs(p - 0.5)))
+        r = FW * (0.004 + 0.005 * rng.random()); al = int(255 * min(1.0, 1.4 - abs(p - 0.5)))
         d.ellipse((FW * x - r, FH * y - r, FW * x + r, FH * y + r), fill=(255, 236, 170, al))
-    G = L.filter(ImageFilter.GaussianBlur(FW * 0.012)); im.alpha_composite(G); im.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.002)))
+    G = L.filter(ImageFilter.GaussianBlur(FW * 0.008)); im.alpha_composite(G); im.alpha_composite(L.filter(ImageFilter.GaussianBlur(FW * 0.002)))
 _C33 = compose33
 def zoom(im, cx, cy, z):
     """(cx, cy) を中心に z 倍に寄る"""
