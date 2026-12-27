@@ -48,7 +48,15 @@ def put_bits(im, bits):
         img = src.resize((int(src.width * k), int(src.height * k)), Image.LANCZOS).rotate(r, expand=True, resample=Image.BICUBIC)
         im.alpha_composite(img, (int(FW * x - img.width / 2), int(FH * y - img.height / 2)))
 
-def compose33(kids, sheep=None, ktext=None, stext=None, night=0.0, mother=None, carry=None, bits=(), mem=0.0, t=1.0):
+_HUG = {}
+def hug_imgs(pose):
+    """抱きしめ：カインコ全身と、腕だけ（同じ大きさに切る）。人形をあいだにはさむ"""
+    k = repr(sorted(pose.items()))
+    if k not in _HUG:
+        full = doll2(PARTS, raw=True, **pose); arms = doll2(PARTS, raw=True, order='arms', **pose); b = full.getbbox()
+        _HUG[k] = (full.crop(b), arms.crop(b))
+    return _HUG[k]
+def compose33(kids, sheep=None, ktext=None, stext=None, night=0.0, mother=None, carry=None, bits=(), mem=0.0, t=1.0, hug=None):
     setup23(kids, sheep, None)
     FIELD[0] = 0.0; SPROUTS[:] = []; DOLL_ON[0] = False
     set14(D=dict(doll=None), NI=0.0, MO=0.0); ROCK_ON[0] = False
@@ -57,9 +65,15 @@ def compose33(kids, sheep=None, ktext=None, stext=None, night=0.0, mother=None, 
     sk = {k: v for k, v in SHEEP17.items() if k not in ('back', 'front', 'far', 'out')}
     DOLL_IN[0] = False; put_dolls(im)
     if SHEEP17: put_sheep(im, **sk)
-    if mother: put_mother(im, **mother)
-    KID_IMG['K'] = kain_img(0)
-    if 'K' in KIDS: put_kid(im, 'K', **KIDS['K'])
+    if hug:                                                             # 6 夜、人形を抱いてねむる（まろさん「カインコ抱きしめられない？」「6 夜に抱いてねむる」）
+        full, arms = hug_imgs(POSE32[0])
+        KID_IMG['K'] = full; put_kid(im, 'K', **KIDS['K'])
+        put_mother(im, **hug)
+        KID_IMG['K'] = arms; put_kid(im, 'K', **KIDS['K'])
+    else:
+        if mother: put_mother(im, **mother)
+        KID_IMG['K'] = kain_img(0)
+        if 'K' in KIDS: put_kid(im, 'K', **KIDS['K'])
     KID_IMG['K'] = _K0
     if carry: put_mother(im, **carry)                                    # 手に持った人形はカインコの前
     put_bits(im, bits)
@@ -80,6 +94,7 @@ SH_L1 = dict(x=0.13, feet=0.82, flip=False, k=0.78, rot=3)            # 人形�
 SH_L2 = dict(x=0.20, feet=0.80, flip=True, k=0.75, rot=-3)
 SIT33 = dict(SIT_SH, x=0.88)
 REACH = dict(armR=55, elbowR=40, handR='open', armL=8, elbowL=30)      # 画面の右の人形へ手をのばす
+HUG = dict(face='kanashii', head=6, armL=18, elbowL=100, armR=8, elbowR=80)   # 両腕で人形をかかえる
 HANG33 = dict(pts=[(x - 0.02, y) for x, y in HANG['pts']], expr='warudakumi', tongue=0.5)
 BITS = [('turnip', 0.76, 0.78, 0.10, -20), ('leaf', 0.56, 0.74, 0.10, 30), ('gear', 0.70, 0.70, 0.07, 15)]
 BEATS33 = [
@@ -89,7 +104,7 @@ BEATS33 = [
   ('3 こうだったかな', dict(kids=dict(K=K33), pose=dict(REACH, face='kanashii', armR=80, elbowR=60), sheep=SH_L2, dolls=D_PASS, mother=dict(MO, grow=0.95), mem=0.5, ktext='……こう、だったかな')),
   ('4 できた', dict(kids=dict(K=K33), pose=dict(face='warai'), sheep=SH_L1, dolls=D_WORK, mother=dict(MO, grow=1.0), ktext='……できた')),
   ('5 おはよう', dict(kids=dict(K=dict(K33, x=0.36)), pose=dict(face='futsu', armR=30, elbowR=50), sheep=SH_L1, dolls=D_PASS, mother=dict(MO, grow=1.0), ktext='……おはよう')),
-  ('6 いいかたち', dict(kids=dict(K=dict(K33, x=0.42, rot=-8)), pose=dict(face='kanashii', head=6), sheep=SIT33, dolls=D_NIGHT, night=1.0, mother=dict(MO, grow=1.0), snake=HANG33, stext='……いい、かたちだね')),
+  ('6 いいかたち', dict(kids=dict(K=dict(K33, x=0.48, rot=-4)), pose=HUG, sheep=SIT33, dolls=D_NIGHT, night=1.0, hug=dict(x=0.53, feet=0.99, grow=1.0, rot=8), snake=HANG33, stext='……いい、かたちだね')),
 ]
 
 if __name__ == '__main__':
