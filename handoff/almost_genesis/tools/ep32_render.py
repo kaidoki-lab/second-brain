@@ -102,6 +102,8 @@ def compose32(kids, sheep=None, ktext=None, stext=None, night=0.0, shafts=1.0, f
 # ---- 32話目の静止画 ----
 K32 = dict(x=0.40, feet=0.95)
 SH32 = dict(x=0.74, feet=0.95, flip=False, k=0.95)
+SH_WALK1 = dict(x=0.64, feet=0.80, flip=True, k=0.75, rot=-3)          # 昼は羊がまちの中をぶらぶら歩きまわる（まろさん「羊をもっとぶらぶらうごかしてほしい」「昼だけ歩きまわる」）
+SH_WALK2 = dict(x=0.84, feet=0.86, flip=False, k=0.85, rot=4)
 SIT_SH = dict(x=0.66, feet=0.955, flip=False, k=0.95, rot=0, sy=0.80)                  # ねている羊
 DL = lambda x, feet=0.97, **k: dict(dict(x=x, feet=feet, h=0.12), **k)
 D_WORK = [DL(0.80, rot=4), DL(0.16, feet=0.975, h=0.115, rot=-4), DL(0.62, feet=0.985, h=0.125)]
@@ -110,8 +112,8 @@ HOLD = dict(armL=10, elbowL=95, armR=10, elbowR=95)                     # 両手
 HANG = dict(pts=SN(0.68, 0.50, [(0.685, 0.54), (0.715, 0.555), (0.74, 0.52), (0.745, 0.45), (0.74, 0.35), (0.73, 0.23), (0.72, 0.10), (0.71, -0.04)]), expr='futsu')   # 14話目と同じ、天井からぶらさがる形
 HANG2 = dict(HANG, expr='warudakumi', tongue=0.6)
 BEATS32 = [
-  ('1 屋根の下', dict(kids=dict(K=dict(K32, x=0.30)), pose=dict(), sheep=SH32, dolls=D_WORK)),
-  ('2 おはよう', dict(kids=dict(K=dict(K32, x=0.36)), pose=dict(face='warai', armR=60, elbowR=60, handR='open'), sheep=SH32, dolls=D_PASS, ktext='……おはよう')),
+  ('1 屋根の下', dict(kids=dict(K=dict(K32, x=0.30)), pose=dict(), sheep=SH_WALK1, dolls=D_WORK)),
+  ('2 おはよう', dict(kids=dict(K=dict(K32, x=0.36)), pose=dict(face='warai', armR=60, elbowR=60, handR='open'), sheep=SH_WALK2, dolls=D_PASS, ktext='……おはよう')),
   ('3 ねえ', dict(kids=dict(K=dict(K32, x=0.42)), pose=dict(face='kanashii', armL=5, elbowL=40, armR=5, elbowR=40), sheep=SIT_SH, dolls=D_WORK, night=1.0, ktext='……ねえ')),
   ('4 泥の顔', dict(kids=dict(K=dict(K32, x=0.42)), pose=dict(HOLD, face='futsu'), sheep=SIT_SH, dolls=D_WORK, night=1.0, face=(0.425, 0.705, 0.11))),
   ('4b 再生', dict(kids=dict(K=dict(K32, x=0.42)), pose=dict(HOLD, face='futsu'), sheep=SIT_SH, dolls=D_WORK, night=1.0, face=(0.425, 0.705, 0.11), mem=0.55)),
