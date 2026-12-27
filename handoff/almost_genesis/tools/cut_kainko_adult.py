@@ -1,11 +1,12 @@
-"""大人のカインコ（部品シート assets/kainko_adult_parts_v1.png、1199x1312）を切る → parts/kainko2_*.png
+"""大人のカインコ（部品シート v2：assets/kainko_adult_parts_v2.png、1536x1024）を切る → parts/kainko2_*.png
+  v1（kainko_adult_parts_v1.png）は大きさがばらばらで組めなかった（2026-12-27 まろさん「ダメだ、できてない」）→ v2 は全身図と同じ大きさ
 使い方: python tools/cut_kainko_adult.py（almost_genesis で）
   ふちとつながった白をぬき、箱の中のいちばん大きな部品だけをのこす（cut_settsu_parts.py と同じやり方）
 """
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as nd
-a = np.array(Image.open('assets/kainko_adult_parts_v1.png').convert('RGB')).astype(int)
+a = np.array(Image.open('assets/kainko_adult_parts_v2.png').convert('RGB')).astype(int)
 white = (a.min(-1) > 228) & ((a.max(-1) - a.min(-1)) < 28)
 def cut(name, box, fill=True):
     x, y, w, h = box; c = a[y:y + h, x:x + w]; wh = white[y:y + h, x:x + w]
@@ -16,16 +17,13 @@ def cut(name, box, fill=True):
     al = np.array(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7)))
     im = Image.fromarray(np.dstack([c, al]).astype(np.uint8)); bb = im.getbbox(); im = im.crop(bb)
     im.save(f'parts/kainko2_{name}.png'); print(name, im.size, (x + bb[0], y + bb[1]))
-P = dict(fullbody=(8, 12, 383, 624), head=(393, 8, 323, 337), body=(401, 343, 300, 339),
-         shoulder_l=(700, 400, 129, 105), shoulder_r=(1059, 401, 130, 103), shoulder_side_l=(831, 404, 106, 111), shoulder_side_r=(948, 403, 103, 114),
-         joint1=(729, 513, 71, 58), joint2=(805, 513, 73, 58),
-         arm_l=(717, 571, 142, 249), arm_r=(971, 573, 190, 240),
-         hand_l_open=(371, 766, 112, 101), hand_l_fist=(487, 766, 85, 89), hand_l_point=(579, 765, 110, 91),
-         hand_r_open=(821, 767, 104, 98), hand_r_fist=(931, 765, 90, 92), hand_r_point=(1040, 790, 125, 85),
-         sprout=(47, 683, 294, 137), leaf_a=(48, 834, 143, 86), leaf_b=(218, 834, 105, 87), dirt=(102, 918, 172, 51),
-         plate_a=(45, 992, 156, 96), plate_b=(218, 991, 111, 93), plate_c=(59, 1091, 142, 105), plate_d=(226, 1099, 106, 82),
-         leg_l=(366, 867, 203, 419), leg_plain=(624, 868, 83, 296), leg_r=(767, 867, 207, 419))
+P = dict(fullbody=(8, 48, 500, 928), body=(496, 12, 342, 590),
+         shoulder_l=(1199, 79, 149, 205), shoulder_r=(1368, 75, 155, 208),
+         arm_l=(851, 303, 149, 276), arm_l2=(1023, 306, 113, 276), arm_r=(1225, 307, 143, 276), arm_r2=(1386, 305, 113, 274),
+         hand_l_open=(837, 586, 112, 101), hand_l_fist=(955, 594, 86, 87), hand_l_point=(1047, 590, 111, 89),
+         hand_r_open=(1193, 589, 111, 103), hand_r_fist=(1312, 595, 88, 88), hand_r_point=(1406, 591, 114, 93),
+         leg_l=(549, 618, 136, 282), leg_r=(709, 617, 136, 282), foot_l=(512, 894, 179, 121), foot_r=(702, 894, 181, 121))
 for k, v in P.items(): cut(k, v)
-FACES = dict(futsu=(728, 66, 151, 156), warai=(883, 65, 152, 157), odoroki=(1035, 66, 153, 156),
-             kanashii=(725, 226, 153, 158), ikari=(881, 225, 157, 160), naki_warai=(1035, 225, 156, 160))
+FACES = dict(futsu=(847, 62, 113, 112), warai=(959, 61, 111, 112), odoroki=(1069, 61, 112, 113),
+             kanashii=(847, 180, 112, 113), ikari=(959, 180, 111, 113), naki_warai=(1069, 181, 113, 114))
 for k, v in FACES.items(): cut('face_' + k, v)
