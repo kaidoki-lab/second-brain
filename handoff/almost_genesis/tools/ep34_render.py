@@ -33,6 +33,8 @@ def zoom(im, cx, cy, z):
 def compose34(breath=None, log=0.0, mface=None, zm=None, **g):
     MFACE[0] = mface or {}
     stext, ktext = g.pop('stext', None), g.pop('ktext', None)
+    if not zm:                                                           # 寄らない画は、ふつうのフキダシ（カインコの頭の上、ヘビの口のそば）
+        g['stext'], g['ktext'] = stext, ktext; stext = ktext = None
     im = _C33(**g)
     if breath: put_breath(im, *breath)
     if zm: im = zoom(im, *zm)
