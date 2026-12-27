@@ -23,6 +23,19 @@ def put_house(im, x=0.80, feet=0.96, w=0.66, build=1.0, flowers=True):
     if build < 1:
         cut = int(h * (1 - build)); a[:cut, :, 3] = 0
     im.alpha_composite(Image.fromarray(a), (int(FW * x - img.width / 2), int(FH * feet - h)))
+def put_cave_house(im, x=0.50, feet=0.95, w=0.92, build=1.0, flowers=True):
+    """岩かげを使った家：岩のくぼみの口に、家の絵の石のかべ（入り口と窓）だけをはめる（屋根は岩）"""
+    if build <= 0: return
+    wall = HOUSE35.crop((0, int(HOUSE35.height * 0.50), HOUSE35.width, HOUSE35.height)).resize((HOUSE35.width, int(HOUSE35.height * 0.50 * 1.6)), Image.LANCZOS)
+    k = FW * w / wall.width; h = int(wall.height * k); img = wall.resize((int(FW * w), h), Image.LANCZOS); a = np.array(img)
+    if not flowers: a[:int(h * 0.27), int(img.width * 0.27):int(img.width * 0.55), 3] = 0
+    if build < 1: a[:int(h * (1 - build)), :, 3] = 0
+    ox, oy = int(FW * x - img.width / 2), int(FH * feet - h)
+    yy, xx = np.mgrid[0:h, 0:img.width]; ex, ey, rx, ry = ARCH                 # 岩のくぼみの口の形（だ円）にきりぬく
+    inside = (((xx + ox) / FW - ex) / rx) ** 2 + (((yy + oy) / FH - ey) / ry) ** 2 < 1
+    a[..., 3] = (a[..., 3] * inside).astype(np.uint8)
+    im.alpha_composite(Image.fromarray(a), (ox, oy))
+ARCH = (0.56, 0.97, 0.50, 0.40)                                         # くぼみの口（画面の割合：まん中 x, y、半径 x, y）
 def put_stone(im, x, y, w=0.12, rot=0.0):
     k = FW * w / STONE35.width; s = STONE35.resize((int(STONE35.width * k), int(STONE35.height * k)), Image.LANCZOS).rotate(rot, expand=True, resample=Image.BICUBIC)
     im.alpha_composite(s, (int(FW * x - s.width / 2), int(FH * y - s.height / 2)))
@@ -79,7 +92,8 @@ def compose_inside(g, night=1.0, marks=None, t=1.0):
 def compose35(scene='cave', house=None, sticks=None, stone=None, marks=None, rain=0.0, drop=None, t=1.0, **g):
     if scene == 'inside': return compose_inside(g, marks=marks, t=t)
     if house:                                                           # 家はキャラのうしろ（キャラだけぬいて、家の上に重ねる）
-        full, m, im = chars_only(g); put_house(im, **house); im.paste(full, (0, 0), m)
+        house = dict(house); cave = house.pop('cave', False)
+        full, m, im = chars_only(g); (put_cave_house if cave else put_house)(im, **house); im.paste(full, (0, 0), m)
     else: im = compose29(**g).convert('RGBA')
     if marks: put_marks(im, *marks)
     if sticks: put_sticks(im, *sticks)
@@ -105,6 +119,14 @@ BEATS35 = [
   ('6 あったかいね', dict(scene='inside', kids=dict(Z=dict(Z35, x=0.76, pose=dict(face='warai', head=-6))), zoom=ZR14, eve_kw=E('uttori', **SIT), adamo_kw=A('futsu', **SIT), etext='……あったかいね', **G35)),
 ]
 
+CMP = '--cmp' in sys.argv                                              # 家の大きさ・形をくらべる
+if __name__ == '__main__' and CMP:
+    os.makedirs(OUT, exist_ok=True); g5 = dict(BEATS35[5][1], adamo_kw=A('oowarai', dx=-0.04)); outs = []
+    for name, hs in (('A 今', dict(build=1.0)), ('B 大きく', dict(build=1.0, x=0.74, w=0.92, feet=0.97)), ('C 岩かげを使う', dict(build=1.0, cave=True, x=0.58, w=1.02, feet=0.95))):
+        set14(D=DOLLHEAD, NI=0.0, MO=1.0); outs.append((name, compose35(**dict(g5, house=hs)).convert('RGB')))
+    tw, th = FW // 3, FH // 3; sheet = Image.new('RGB', (3 * tw + 40, th + 50), (40, 40, 46)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 22)
+    for k, (name, im) in enumerate(outs): x = 10 + k * (tw + 10); d.text((x, 8), name, fill=(235, 235, 235), font=f); sheet.paste(im.resize((tw, th)), (x, 40))
+    sheet.save(os.path.join(OUT, 'ep35_house_cmp.png')); print('ok'); sys.exit()
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     only = [a for a in sys.argv if a.startswith('--only=')]
