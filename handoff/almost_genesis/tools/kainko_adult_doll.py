@@ -31,8 +31,10 @@ def _hand(parts, s, hand):
     k = ('hand', parts, s, hand)
     if k not in _C:
         h = _sc(_p(parts, f'hand_l_{hand}'), HAND_K)
-        if hand == 'point': h = h.rotate(-90, expand=True, resample=Image.BICUBIC)
-        if s == 'r': h = h.transpose(Image.FLIP_LEFT_RIGHT)
+        if hand == 'point':                                              # 腕を外へ上げたとき、人さし指が上がわに来るように（まろさん「長い指は上をむくべき」）
+            h = h.rotate(-90, expand=True, resample=Image.BICUBIC)       # 指が下、指は手の画面の右がわ
+            if s == 'l': h = h.transpose(Image.FLIP_LEFT_RIGHT)          # 画面の左の腕は、指を外がわ（左）へ
+        elif s == 'r': h = h.transpose(Image.FLIP_LEFT_RIGHT)
         _C[k] = h
     return _C[k]
 ELB_BASE = {'l': 0, 'r': 0}
