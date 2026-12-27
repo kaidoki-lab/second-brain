@@ -67,9 +67,11 @@ def compose33(kids, sheep=None, ktext=None, stext=None, night=0.0, mother=None, 
     if SHEEP17: put_sheep(im, **sk)
     if hug:                                                             # 6 夜、人形を抱いてねむる（まろさん「カインコ抱きしめられない？」「6 夜に抱いてねむる」）
         full, arms = hug_imgs(POSE32[0])
+        hug = dict(hug); front = hug.pop('front', False)                  # front：人形を腕の前に（34話、胸の歯車を見せる）
         KID_IMG['K'] = full; put_kid(im, 'K', **KIDS['K'])
-        put_mother(im, **hug)
+        if not front: put_mother(im, **hug)
         KID_IMG['K'] = arms; put_kid(im, 'K', **KIDS['K'])
+        if front: put_mother(im, **hug)
     else:
         if mother: put_mother(im, **mother)
         KID_IMG['K'] = kain_img(0)
