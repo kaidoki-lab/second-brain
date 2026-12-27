@@ -27,3 +27,12 @@ for k, v in P.items(): cut(k, v)
 FACES = dict(futsu=(847, 62, 113, 112), warai=(959, 61, 111, 112), odoroki=(1069, 61, 112, 113),
              kanashii=(847, 180, 112, 113), ikari=(959, 180, 111, 113), naki_warai=(1069, 181, 113, 114))
 for k, v in FACES.items(): cut('face_' + k, v)
+# ---- 腕（ひじで分けた版、K-02c：assets/kainko_adult_arms_v1.png、1024x1536）。右腕の上は左用の絵を左右反転
+a = np.array(Image.open('assets/kainko_adult_arms_v1.png').convert('RGB')).astype(int)
+white = (a.min(-1) > 228) & ((a.max(-1) - a.min(-1)) < 28)
+for k, v in dict(armup_l=(41, 30, 240, 373), armlo_l=(61, 423, 199, 359), armup_r=(527, 30, 222, 373), armlo_r=(792, 428, 191, 353)).items(): cut(k, v)
+im = Image.open('parts/kainko2_armup_r.png'); im.transpose(Image.FLIP_LEFT_RIGHT).save('parts/kainko2_armup_r.png')
+for n in ('armup_l', 'armlo_l', 'armup_r', 'armlo_r'):                 # 玉のまん中（上から 40）と下のはしの x を出す（組み立ての点）
+    m = np.array(Image.open(f'parts/kainko2_{n}.png'))[..., 3] > 128; ys, xs = np.nonzero(m)
+    top = ys.min(); band = lambda y0, y1: xs[(ys >= y0) & (ys < y1)].mean()
+    print(n, 'top', top, 'ball cx', round(band(top, top + 30)), 'bottom', ys.max(), 'bottom cx', round(band(ys.max() - 25, ys.max() + 1)))

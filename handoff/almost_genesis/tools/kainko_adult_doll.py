@@ -1,4 +1,5 @@
-"""大人のカインコ（32話から）を部品から組む。parts/kainko2_*.png（tools/cut_kainko_adult.py で部品シート v2 から切る）
+"""大人のカインコ（32話から）を部品から組む。腕はひじで分けた版（K-02c）。elbowL / elbowR：ひじの角度（+ で手が体のまん中のほうへ上がる）
+parts/kainko2_*.png（tools/cut_kainko_adult.py で部品シート v2 から切る）
 doll2(parts, face='futsu', armL=0, armR=0, handL='open', handR='open', head=0) → RGBA（足が下のはし）
   位置はシートの全身図（parts/kainko2_fullbody.png）に合わせてある。座標は全身図のあるシートのピクセル（左上が 0,0）
   armL / armR：腕の角度（0 で全身図と同じ、+ で外へ上げる）。armL は画面の左の腕。head：体ごと少しかたむける
@@ -17,8 +18,14 @@ PORT = (265, 330); FACE_K = 1.27; HAND_K = 1.28
 LEG_SX, ARM_SX = 1.3, 1.0                                               # 横の倍率（1 でシートのまま）
 LEG = {'l': (119, 615), 'r': (304, 619)}; LEG_CORE = {'l': 86, 'r': 41};   # 足の部品の、つつのまん中（横にふとらせるときの軸）
 FOOT = {'l': (167, 968), 'r': (365, 968)}; FOOT_K = 1.07      # 足先は (まん中, 下のはし)
-ARM = {'l': ((87, 25), (88, 360)), 'r': ((83, 21), (429, 356))}; ARM_BASE = {'l': 0, 'r': 4}; ARM_SY = 1.2   # (部品の肩の玉のまん中, 全身図での位置)。腕は全身図のほうが長いので縦にのばす
+ARM = {'l': ((87, 25), (88, 360)), 'r': ((83, 21), (429, 356))}; ARM_BASE = {'l': -3, 'r': 5}; ARM_SY = 1.2   # (部品の肩の玉のまん中, 全身図での位置)。腕は全身図のほうが長いので縦にのばす
 HAND = {'l': (70, 660), 'r': (420, 662)}
+# 腕（ひじで分けた版 K-02c、parts/kainko2_armup_*/armlo_*）。点は部品のピクセル：上の腕 (肩の玉のまん中, ひじ)、ひじから先 (ひじの玉のまん中, 手首)
+ARM2_K = 0.53; ARM2_SY = 0.85                                          # 腕の太さと、縦のちぢめ（まろさん「うでを少し短く」）
+ARM2_UP = {'l': ((150, 42), (145, 268)), 'r': ((87, 42), (85, 268))}
+ARM2_LO = {'l': ((121, 49), (122, 330)), 'r': ((67, 49), (73, 324))}
+HAND_OFF = {'l': (-4, 40), 'r': (4, 40)}                               # 手首から手のまん中まで
+ELB_BASE = {'l': 0, 'r': 0}
 SHO = {'l': (42, 212), 'r': (358, 212)}
 HOLE = {'l': (72, 178, 50, 17), 'r': (76, 180, 56, 17)}               # 肩あての下の暗いあな（まん中 x, y, 横半径, 縦半径）。腕の玉はここに入る
 HOLE_DARK, HOLE_COL = 150, (45, 22, 12, 255)                            # あなの中の影（こさ 0-255、色）
@@ -34,8 +41,8 @@ def _front(parts, s):
     return _C[k]
 BODY = (90, 54)
 # 重なりの順（うしろ → 前）。body：胴と顔、pad：肩あて、arms：腕と手、padfront：肩あての前（あなをぬいて影をつける）
-ORDER = 'body pad arms padfront'
-def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', head=0.0, pad=260, raw=False, order=ORDER):
+ORDER = 'body pad arms'                                                 # B（まろさんがえらんだ：腕が肩あての前）
+def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', head=0.0, elbowL=0.0, elbowR=0.0, pad=260, raw=False, order=ORDER):
     c = Image.new('RGBA', (W + pad * 2, H + pad)); O = (pad, pad)
     at = lambda im, x, y: c.alpha_composite(im, (int(O[0] + x), int(O[1] + y)))
     def wide(im, k): return im.resize((int(im.width * k), im.height), Image.LANCZOS)
@@ -49,15 +56,21 @@ def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', h
     def L_pad():
         for s in 'lr': at(_p(parts, 'shoulder_' + s), *SHO[s])
     def L_arms():
-        for s, ang, hand in (('l', armL, handL), ('r', armR, handR)):
-            a0 = _p(parts, 'arm_' + s); a = a0.resize((int(a0.width * ARM_SX), int(a0.height * ARM_SY)), Image.LANCZOS); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
-            (ax, ay), (tx, ty) = ARM[s]; ax *= ARM_SX; ay *= ARM_SY; hx, hy = HAND[s]
-            R = 700; L = Image.new('RGBA', (R * 2, R * 2))                    # 肩の点がまん中
-            L.alpha_composite(a, (int(R - ax), int(R - ay)))
-            L.alpha_composite(hd, (int(R + hx - tx - hd.width / 2), int(R + hy - ty - hd.height / 2)))
+        for s, ang, elb, hand in (('l', armL, elbowL, handL), ('r', armR, elbowR, handR)):
+            k = ARM2_K; ky = k * ARM2_SY; sq = lambda im: im.resize((int(im.width * k), int(im.height * ky)), Image.LANCZOS)
+            up = sq(_p(parts, 'armup_' + s)); lo = sq(_p(parts, 'armlo_' + s)); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
+            (ux, uy), (ex, ey) = [(x * k, y * ky) for x, y in ARM2_UP[s]]; (lx, ly), (wx, wy) = [(x * k, y * ky) for x, y in ARM2_LO[s]]
+            R = 600; F = Image.new('RGBA', (R * 2, R * 2))                 # ひじから先（ひじの玉がまん中）
+            F.alpha_composite(hd, (int(R + wx - lx - hd.width / 2 + HAND_OFF[s][0]), int(R + wy - ly - hd.height / 2 + HAND_OFF[s][1])))
+            F.alpha_composite(lo, (int(R - lx), int(R - ly)))
+            e = ELB_BASE[s] + (elb if s == 'l' else -elb)                   # elbow +：手が体のまん中のほうへ上がる
+            if e: F = F.rotate(e, resample=Image.BICUBIC, center=(R, R))
+            Lr = 900; L = Image.new('RGBA', (Lr * 2, Lr * 2))               # 腕ぜんぶ（肩の玉がまん中）
+            L.alpha_composite(up, (int(Lr - ux), int(Lr - uy)))
+            L.alpha_composite(F, (int(Lr + ex - ux - R), int(Lr + ey - uy - R)))
             r = ARM_BASE[s] + (ang if s == 'r' else -ang)
-            if r: L = L.rotate(r, resample=Image.BICUBIC, center=(R, R))
-            c.alpha_composite(L, (int(O[0] + tx - R), int(O[1] + ty - R)))
+            if r: L = L.rotate(r, resample=Image.BICUBIC, center=(Lr, Lr))
+            tx, ty = ARM[s][1]; c.alpha_composite(L, (int(O[0] + tx - Lr), int(O[1] + ty - Lr)))
     def L_padfront():
         for s in 'lr':                                                       # 肩あて（前）：あなの暗いところだけぬいて、腕の玉を影の色にして見せる
             sh, hole = _front(parts, s); x, y = SHO[s]
