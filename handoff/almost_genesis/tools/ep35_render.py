@@ -88,7 +88,7 @@ def compose35(scene='cave', house=None, sticks=None, stone=None, marks=None, rai
     put_rain(im, t, rain, box=(0.0, 0.40, 1.0, 1.0) if scene == 'cave' else None)
     return im
 
-# ---- 35話目の静止画 ----
+# ---- 35話目の静止画 ----（背くらべのきずは、まろさん「背比べいらないや」でやめた。put_marks はのこす）
 G35 = dict(t=1.0, glow=0.0, mood='heijou')
 HS = [0.15, 0.175, 0.208, 0.23, 0.24, 0.27, 0.30]                      # これまでの背（27話より前は小さく）
 Z35 = dict(x=0.74, feet=0.975)
@@ -96,13 +96,13 @@ MK = (0.86, 0.975, HS)
 ZW35 = dict(x=0.22, feet=0.975, k=ZK)
 SIT = dict(**SIT_E)
 BEATS35 = [
-  ('1 背くらべ', dict(kids=dict(Z=dict(Z35, x=0.80, pose=dict(head=-6))), marks=(0.86, 0.975, HS[:-1], 0.32), zoom=ZR14, eve_kw=E('futsu', **SIT), adamo_kw=A('futsu'), **G35)),
-  ('2 つめたい', dict(kids=dict(Z=Z35), marks=MK, rain=1.0, drop=(0.27, 0.66), zoom=ZR14, eve_kw=E('futsu', **SIT), adamo_kw=A('konwaku'), atext='……つめたい', **G35)),
+  ('1 おおきくなった', dict(kids=dict(Z=dict(Z35, pose=dict(head=-6))), zoom=ZR14, eve_kw=E('futsu', **SIT), adamo_kw=A('futsu'), **G35)),
+  ('2 つめたい', dict(kids=dict(Z=Z35), rain=1.0, drop=(0.27, 0.66), zoom=ZR14, eve_kw=E('futsu', **SIT), adamo_kw=A('konwaku'), atext='……つめたい', **G35)),
   ('3 いえ、つくる！', dict(scene='out', kids=dict(Z=ZW35), sticks=(0.80, 0.95), zoom=ZW, eve_kw=E('futsu', dx=0.0), adamo_kw=A('oowarai', dx=-0.06), atext='いえ、つくる！', **G35)),
   ('3b ばさっ', dict(scene='out', kids=dict(Z=ZW35), sticks=(0.80, 0.95, 1.0), zoom=ZW, eve_kw=E('odoroki', dx=0.0), adamo_kw=A('odoroki', dx=-0.06), **G35)),
   ('4 セッツがつむ', dict(scene='out', kids=dict(Z=dict(ZW35, x=0.66, pose=dict(armL=150, armR=150))), stone=(0.66, 0.70, 0.14), house=dict(build=0.45, flowers=False), zoom=ZW, eve_kw=E('odoroki'), adamo_kw=A('odoroki', dx=-0.06), **G35)),
   ('5 いえ！', dict(scene='out', kids=dict(Z=dict(ZW35, x=0.14)), house=dict(build=1.0), zoom=ZW, eve_kw=E('uttori'), adamo_kw=A('oowarai', dx=0.24), atext='……いえ！', **G35)),
-  ('6 あったかいね', dict(scene='inside', kids=dict(Z=dict(Z35, x=0.76, pose=dict(armR=120, head=-6))), marks=(0.86, 0.975, HS, 0.32), zoom=ZR14, eve_kw=E('uttori', **SIT), adamo_kw=A('futsu', **SIT), etext='……あったかいね', **G35)),
+  ('6 あったかいね', dict(scene='inside', kids=dict(Z=dict(Z35, x=0.76, pose=dict(face='warai', head=-6))), zoom=ZR14, eve_kw=E('uttori', **SIT), adamo_kw=A('futsu', **SIT), etext='……あったかいね', **G35)),
 ]
 
 if __name__ == '__main__':
