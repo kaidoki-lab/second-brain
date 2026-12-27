@@ -33,7 +33,9 @@ def _front(parts, s):
         b = a.copy(); b[..., 3] *= (1 - hole); _C[k] = (Image.fromarray(b.astype(np.uint8)), hole)
     return _C[k]
 BODY = (90, 54)
-def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', head=0.0, pad=260, raw=False):
+# 重なりの順（うしろ → 前）。body：胴と顔、pad：肩あて、arms：腕と手、padfront：肩あての前（あなをぬいて影をつける）
+ORDER = 'body pad arms padfront'
+def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', head=0.0, pad=260, raw=False, order=ORDER):
     c = Image.new('RGBA', (W + pad * 2, H + pad)); O = (pad, pad)
     at = lambda im, x, y: c.alpha_composite(im, (int(O[0] + x), int(O[1] + y)))
     def wide(im, k): return im.resize((int(im.width * k), im.height), Image.LANCZOS)
@@ -41,21 +43,27 @@ def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', h
         lg = _p(parts, 'leg_' + s); lw = wide(lg, LEG_SX); cx = LEG_CORE[s]; at(lw, LEG[s][0] + cx - cx * LEG_SX, LEG[s][1])
     for s in 'lr':
         ft = _sc(_p(parts, 'foot_' + s), FOOT_K); at(ft, FOOT[s][0] - ft.width / 2, FOOT[s][1] - ft.height)
-    at(_p(parts, 'body'), *BODY)
-    f = _sc(_p(parts, 'face_' + face), FACE_K); at(f, PORT[0] - f.width / 2, PORT[1] - f.height / 2)
-    for s in 'lr': at(_p(parts, 'shoulder_' + s), *SHO[s])                # 肩あて（うしろ）：あなの奥の暗いところになる
-    for s, ang, hand in (('l', armL, handL), ('r', armR, handR)):
-        a0 = _p(parts, 'arm_' + s); a = a0.resize((int(a0.width * ARM_SX), int(a0.height * ARM_SY)), Image.LANCZOS); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
-        (ax, ay), (tx, ty) = ARM[s]; ax *= ARM_SX; ay *= ARM_SY; hx, hy = HAND[s]
-        R = 700; L = Image.new('RGBA', (R * 2, R * 2))                    # 肩の点がまん中
-        L.alpha_composite(a, (int(R - ax), int(R - ay)))
-        L.alpha_composite(hd, (int(R + hx - tx - hd.width / 2), int(R + hy - ty - hd.height / 2)))
-        r = ARM_BASE[s] + (ang if s == 'r' else -ang)
-        if r: L = L.rotate(r, resample=Image.BICUBIC, center=(R, R))
-        c.alpha_composite(L, (int(O[0] + tx - R), int(O[1] + ty - R)))
-    for s in 'lr':                                                       # 肩あて（前）：あなの暗いところだけぬいて、腕の玉を影の色にして見せる
-        sh, hole = _front(parts, s); x, y = SHO[s]
-        shade = Image.new('RGBA', sh.size, HOLE_COL); shade.putalpha(Image.fromarray((hole * HOLE_DARK).astype(np.uint8)))
-        at(shade, x, y); at(sh, x, y)
+    def L_body():
+        at(_p(parts, 'body'), *BODY)
+        f = _sc(_p(parts, 'face_' + face), FACE_K); at(f, PORT[0] - f.width / 2, PORT[1] - f.height / 2)
+    def L_pad():
+        for s in 'lr': at(_p(parts, 'shoulder_' + s), *SHO[s])
+    def L_arms():
+        for s, ang, hand in (('l', armL, handL), ('r', armR, handR)):
+            a0 = _p(parts, 'arm_' + s); a = a0.resize((int(a0.width * ARM_SX), int(a0.height * ARM_SY)), Image.LANCZOS); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
+            (ax, ay), (tx, ty) = ARM[s]; ax *= ARM_SX; ay *= ARM_SY; hx, hy = HAND[s]
+            R = 700; L = Image.new('RGBA', (R * 2, R * 2))                    # 肩の点がまん中
+            L.alpha_composite(a, (int(R - ax), int(R - ay)))
+            L.alpha_composite(hd, (int(R + hx - tx - hd.width / 2), int(R + hy - ty - hd.height / 2)))
+            r = ARM_BASE[s] + (ang if s == 'r' else -ang)
+            if r: L = L.rotate(r, resample=Image.BICUBIC, center=(R, R))
+            c.alpha_composite(L, (int(O[0] + tx - R), int(O[1] + ty - R)))
+    def L_padfront():
+        for s in 'lr':                                                       # 肩あて（前）：あなの暗いところだけぬいて、腕の玉を影の色にして見せる
+            sh, hole = _front(parts, s); x, y = SHO[s]
+            shade = Image.new('RGBA', sh.size, HOLE_COL); shade.putalpha(Image.fromarray((hole * HOLE_DARK).astype(np.uint8)))
+            at(shade, x, y); at(sh, x, y)
+    LAYER = dict(body=L_body, pad=L_pad, arms=L_arms, padfront=L_padfront)
+    for k in order.split(): LAYER[k]()
     if head: c = c.rotate(head, resample=Image.BICUBIC, center=(O[0] + W / 2, O[1] + H))
     return c if raw else c.crop(c.getbbox())
