@@ -4,7 +4,8 @@ doll2(parts, face='futsu', armL=0, armR=0, handL='open', handR='open', head=0) �
   armL / armR：腕の角度（0 で全身図と同じ、+ で外へ上げる）。armL は画面の左の腕。head：体ごと少しかたむける
 """
 import os, math
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
 _C = {}
 def _p(parts, n):
     k = (parts, n)
@@ -16,9 +17,21 @@ PORT = (265, 330); FACE_K = 1.27; HAND_K = 1.28
 LEG_SX, ARM_SX = 1.3, 1.0                                               # 横の倍率（1 でシートのまま）
 LEG = {'l': (119, 615), 'r': (304, 619)}; LEG_CORE = {'l': 86, 'r': 41};   # 足の部品の、つつのまん中（横にふとらせるときの軸）
 FOOT = {'l': (167, 968), 'r': (365, 968)}; FOOT_K = 1.07      # 足先は (まん中, 下のはし)
-ARM = {'l': ((87, 25), (87, 371)), 'r': ((83, 21), (454, 367))}; ARM_BASE = {'l': 0, 'r': 4}; ARM_SY = 1.12   # (部品の肩の玉のまん中, 全身図での位置)。腕は全身図のほうが長いので縦にのばす
-HAND = {'l': (70, 660), 'r': (444, 662)}
-SHO = {'l': (22, 221), 'r': (350, 218)}
+ARM = {'l': ((87, 25), (88, 360)), 'r': ((83, 21), (429, 356))}; ARM_BASE = {'l': 0, 'r': 4}; ARM_SY = 1.2   # (部品の肩の玉のまん中, 全身図での位置)。腕は全身図のほうが長いので縦にのばす
+HAND = {'l': (70, 660), 'r': (420, 662)}
+SHO = {'l': (42, 212), 'r': (358, 212)}
+HOLE = {'l': (72, 178, 50, 17), 'r': (76, 180, 56, 17)}               # 肩あての下の暗いあな（まん中 x, y, 横半径, 縦半径）。腕の玉はここに入る
+HOLE_DARK, HOLE_COL = 150, (45, 22, 12, 255)                            # あなの中の影（こさ 0-255、色）
+def _front(parts, s):
+    k = ('front', parts, s)
+    if k not in _C:
+        sh = _p(parts, 'shoulder_' + s); a = np.array(sh).astype(float); hx, hy, rx, ry = HOLE[s]
+        yy, xx = np.mgrid[:a.shape[0], :a.shape[1]]; ell = ((xx - hx) / rx) ** 2 + ((yy - hy) / ry) ** 2 < 1
+        lum = a[..., :3].mean(-1); hole = (ell & (lum < 120)).astype(float)
+        from scipy import ndimage as nd
+        hole = nd.binary_opening(hole > 0, iterations=2).astype(float); hole = nd.gaussian_filter(hole, 1.2)
+        b = a.copy(); b[..., 3] *= (1 - hole); _C[k] = (Image.fromarray(b.astype(np.uint8)), hole)
+    return _C[k]
 BODY = (90, 54)
 def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', head=0.0, pad=260, raw=False):
     c = Image.new('RGBA', (W + pad * 2, H + pad)); O = (pad, pad)
@@ -28,6 +41,9 @@ def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', h
         lg = _p(parts, 'leg_' + s); lw = wide(lg, LEG_SX); cx = LEG_CORE[s]; at(lw, LEG[s][0] + cx - cx * LEG_SX, LEG[s][1])
     for s in 'lr':
         ft = _sc(_p(parts, 'foot_' + s), FOOT_K); at(ft, FOOT[s][0] - ft.width / 2, FOOT[s][1] - ft.height)
+    at(_p(parts, 'body'), *BODY)
+    f = _sc(_p(parts, 'face_' + face), FACE_K); at(f, PORT[0] - f.width / 2, PORT[1] - f.height / 2)
+    for s in 'lr': at(_p(parts, 'shoulder_' + s), *SHO[s])                # 肩あて（うしろ）：あなの奥の暗いところになる
     for s, ang, hand in (('l', armL, handL), ('r', armR, handR)):
         a0 = _p(parts, 'arm_' + s); a = a0.resize((int(a0.width * ARM_SX), int(a0.height * ARM_SY)), Image.LANCZOS); hd = _sc(_p(parts, f'hand_{s}_{hand}'), HAND_K)
         (ax, ay), (tx, ty) = ARM[s]; ax *= ARM_SX; ay *= ARM_SY; hx, hy = HAND[s]
@@ -37,8 +53,9 @@ def doll2(parts, face='futsu', armL=0.0, armR=0.0, handL='open', handR='open', h
         r = ARM_BASE[s] + (ang if s == 'r' else -ang)
         if r: L = L.rotate(r, resample=Image.BICUBIC, center=(R, R))
         c.alpha_composite(L, (int(O[0] + tx - R), int(O[1] + ty - R)))
-    at(_p(parts, 'body'), *BODY)
-    f = _sc(_p(parts, 'face_' + face), FACE_K); at(f, PORT[0] - f.width / 2, PORT[1] - f.height / 2)
-    for s in 'lr': at(_p(parts, 'shoulder_' + s), *SHO[s])
+    for s in 'lr':                                                       # 肩あて（前）：あなの暗いところだけぬいて、腕の玉を影の色にして見せる
+        sh, hole = _front(parts, s); x, y = SHO[s]
+        shade = Image.new('RGBA', sh.size, HOLE_COL); shade.putalpha(Image.fromarray((hole * HOLE_DARK).astype(np.uint8)))
+        at(shade, x, y); at(sh, x, y)
     if head: c = c.rotate(head, resample=Image.BICUBIC, center=(O[0] + W / 2, O[1] + H))
     return c if raw else c.crop(c.getbbox())
