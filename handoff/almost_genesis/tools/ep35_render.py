@@ -24,13 +24,23 @@ def put_house(im, x=0.80, feet=0.96, w=0.66, build=1.0, flowers=True):
     if build < 1:
         cut = int(h * (1 - build)); a[:cut, :, 3] = 0
     im.alpha_composite(Image.fromarray(a), (int(FW * x - img.width / 2), int(FH * feet - h)))
-def put_wall35(im, x=0.47, feet=0.885, w=1.00, build=1.0, flowers=True):
-    """岩かげを使った家：くぼみの口に P-04b の石のかべをはめる。build は下からつみあがる"""
+RIM35 = [(0, 1430), (40, 1372), (100, 1290), (160, 1216), (260, 1152), (340, 1124), (440, 1112), (600, 1110), (760, 1140), (860, 1142), (950, 1126)]   # 岩かげのくぼみの口の上のふち（ZW の画面の px、cave_wide_ref から）
+LIP35, WALL_X1 = 1696, 950                                             # くぼみの口の下（岩の下のふち）、かべの右はし
+def put_wall35(im, build=1.0, flowers=True, **_):
+    """岩かげを使った家：P-04b の石のかべを、くぼみの口の形にぴったり合わせてはめる（まろさん「岩影にぴったりにできない？」）。
+    かべの絵を縦に1列ずつのばして、かべの上のふちを岩の口のふちに、下を岩の下のふちに合わせる。build は下からつみあがる"""
     if build <= 0: return
-    k = FW * w / WALL35.width; h = int(WALL35.height * k); img = WALL35.resize((int(FW * w), h), Image.LANCZOS); a = np.array(img)
-    if not flowers: a[int(h * 0.25):int(h * 0.49), int(img.width * 0.18):int(img.width * 0.53), 3] = 0   # 花はあとでイブルがかざる
-    if build < 1: a[:int(h * (1 - build)), :, 3] = 0
-    im.alpha_composite(Image.fromarray(a), (int(FW * x - img.width / 2), int(FH * feet - h)))
+    W = WALL_X1; k = W / WALL35.width; h = int(WALL35.height * k); a = np.array(WALL35.resize((W, h), Image.LANCZOS)).astype(np.float32)
+    if not flowers: a[int(h * 0.25):int(h * 0.49), int(W * 0.18):int(W * 0.53), 3] = 0   # 花はあとでイブルがかざる
+    al = a[..., 3] > 128; tw = np.array([np.argmax(al[:, u]) if al[:, u].any() else h - 1 for u in range(W)])
+    bw = np.array([h - 1 - np.argmax(al[::-1, u]) if al[:, u].any() else h - 1 for u in range(W)])
+    xs = np.arange(W); top = np.interp(xs, [p[0] for p in RIM35], [p[1] for p in RIM35]) + 8   # 岩のふちの線は見せる
+    y0 = int(top.min()); H = LIP35 - y0; yy = np.arange(y0, LIP35)[:, None]
+    t = (yy - top[None, :]) / (LIP35 - top[None, :])                    # 0＝岩のふち、1＝下
+    src = np.clip(tw[None, :] + t * (bw - tw)[None, :], 0, h - 1).astype(int)
+    out = a[src, xs[None, :]]; out[..., 3] *= (t >= 0)
+    if build < 1: out[..., 3] *= (yy >= LIP35 - build * (LIP35 - top[None, :]))
+    im.alpha_composite(Image.fromarray(out.clip(0, 255).astype(np.uint8)), (0, y0))
 def put_cave_house(im, x=0.50, feet=0.95, w=0.92, build=1.0, flowers=True):
     """岩かげを使った家：岩のくぼみの口に、家の絵の石のかべ（入り口と窓）だけをはめる（屋根は岩）"""
     if build <= 0: return
