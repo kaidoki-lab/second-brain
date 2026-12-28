@@ -10,6 +10,7 @@ exec(_src[:_src.rindex("\nif __name__ == '__main__':")])
 KID_H['Z'] = 0.32                                                       # セッツはぐんと大きく（29話 0.24 → 35話 0.32）
 HOUSE35 = Image.open(os.path.join(PARTS, 'prop_house.png')).convert('RGBA')        # P-04（2026-12-27）
 HOUSE_IN = Image.open(os.path.join(PARTS, 'bg_house_inside.png')).convert('RGB')   # 家の中（まろさんの絵、2026-12-27）
+WALL35 = Image.open(os.path.join(PARTS, 'prop_cave_wall.png')).convert('RGBA')   # P-04b 岩かげの口をふさぐ石のかべ（2026-12-28）
 STONE35 = HOUSE35.crop((150, 640, 330, 800))                                # はこぶ石（家の絵の石を1つ）
 ZW = (1.4, 0.52, 0.80)                                                  # 引いた画（岩かげの外）
 ZK = ZW[0] / ZR14[0]                                                    # 引いた画では、セッツも小さく
@@ -22,6 +23,13 @@ def put_house(im, x=0.80, feet=0.96, w=0.66, build=1.0, flowers=True):
     if not flowers: a[int(h * 0.40):int(h * 0.56), int(img.width * 0.27):int(img.width * 0.55), 3] = 0   # 花の場所は、まだ何もない（あとでイブルがかざる）
     if build < 1:
         cut = int(h * (1 - build)); a[:cut, :, 3] = 0
+    im.alpha_composite(Image.fromarray(a), (int(FW * x - img.width / 2), int(FH * feet - h)))
+def put_wall35(im, x=0.47, feet=0.885, w=1.00, build=1.0, flowers=True):
+    """岩かげを使った家：くぼみの口に P-04b の石のかべをはめる。build は下からつみあがる"""
+    if build <= 0: return
+    k = FW * w / WALL35.width; h = int(WALL35.height * k); img = WALL35.resize((int(FW * w), h), Image.LANCZOS); a = np.array(img)
+    if not flowers: a[int(h * 0.25):int(h * 0.49), int(img.width * 0.18):int(img.width * 0.53), 3] = 0   # 花はあとでイブルがかざる
+    if build < 1: a[:int(h * (1 - build)), :, 3] = 0
     im.alpha_composite(Image.fromarray(a), (int(FW * x - img.width / 2), int(FH * feet - h)))
 def put_cave_house(im, x=0.50, feet=0.95, w=0.92, build=1.0, flowers=True):
     """岩かげを使った家：岩のくぼみの口に、家の絵の石のかべ（入り口と窓）だけをはめる（屋根は岩）"""
@@ -92,8 +100,8 @@ def compose_inside(g, night=1.0, marks=None, t=1.0):
 def compose35(scene='cave', house=None, sticks=None, stone=None, marks=None, rain=0.0, drop=None, t=1.0, **g):
     if scene == 'inside': return compose_inside(g, marks=marks, t=t)
     if house:                                                           # 家はキャラのうしろ（キャラだけぬいて、家の上に重ねる）
-        house = dict(house); cave = house.pop('cave', False)
-        full, m, im = chars_only(g); (put_cave_house if cave else put_house)(im, **house); im.paste(full, (0, 0), m)
+        house = dict(house); cave = house.pop('cave', False); wall = house.pop('wall', True)   # 岩かげを使う家（P-04b）がふつう（まろさん「岩かげを使う家」）
+        full, m, im = chars_only(g); (put_cave_house if cave else put_wall35 if wall else put_house)(im, **house); im.paste(full, (0, 0), m)
     else: im = compose29(**g).convert('RGBA')
     if marks: put_marks(im, *marks)
     if sticks: put_sticks(im, *sticks)
