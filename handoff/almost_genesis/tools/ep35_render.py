@@ -119,6 +119,10 @@ BEATS35 = [
   ('6 あったかいね', dict(scene='inside', kids=dict(Z=dict(Z35, x=0.76, pose=dict(face='warai', head=-6))), zoom=ZR14, eve_kw=E('uttori', **SIT), adamo_kw=A('futsu', **SIT), etext='……あったかいね', **G35)),
 ]
 
+REF = '--ref' in sys.argv                                              # 依頼用：キャラなしの引いた画
+if __name__ == '__main__' and REF:
+    os.makedirs(OUT, exist_ok=True); set14(D=DOLLHEAD, NI=0.0, MO=1.0)
+    compose29(kids={}, zoom=ZW, eve_kw=E('futsu', dx=3.0), adamo_kw=A('futsu', dx=3.0), **G35).convert('RGB').save(os.path.join(OUT, 'cave_ref.png')); print('ok'); sys.exit()
 CMP = '--cmp' in sys.argv                                              # 家の大きさ・形をくらべる
 if __name__ == '__main__' and CMP:
     os.makedirs(OUT, exist_ok=True); g5 = dict(BEATS35[5][1], adamo_kw=A('oowarai', dx=-0.04)); outs = []
