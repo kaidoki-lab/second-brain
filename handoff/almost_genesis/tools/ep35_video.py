@@ -148,7 +148,7 @@ def make_audio(path):
     mix += noise(END, 0.025, lp=0.004, seed=9) * (0.7 + 0.3 * np.sin(tt * 0.8))                 # 風
     rain = noise(END, 0.05, lp=0.3, seed=21) * np.interp(tt, [RAIN_IN[0], RAIN_IN[1], OUT_T - 0.1, OUT_T, IN_T, IN_T + 0.8], [0, 1, 1, 0, 0, 0.45])   # 雨（家の中はこもって小さく）
     mix += rain
-    put(fade(tone(1800, 0.25, 0.05, attack=0.002, decay=0.08) + tone(2700, 0.2, 0.02, attack=0.002, decay=0.05), 0.002, 0.1), DROP[1])   # ぴちょん
+    put(fade(tone(1800, 0.25, 0.05, attack=0.002, decay=0.08) + tone(2700, 0.25, 0.02, attack=0.002, decay=0.05), 0.002, 0.1), DROP[1])   # ぴちょん
     for s in STICKS_T: put(fade(tone(220, 0.12, 0.08, attack=0.002, decay=0.04) + noise(0.12, 0.03, lp=0.2, seed=int(s * 10)), 0.002, 0.06), s)   # とん（枝）
     for k in range(6): put(fade(tone(330 + 20 * (k % 2), 0.05, 0.02, attack=0.002, decay=0.02), 0.002, 0.02), WOBBLE[0] + k * 0.13)   # ぐらぐら
     put(fade(noise(0.6, 0.12, lp=0.15, seed=31), 0.005, 0.4), FALL[0] + 0.3)                    # ばさっ
