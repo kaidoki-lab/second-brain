@@ -30,9 +30,11 @@ def sprite(who, expr='uttori', pose=None):
         if who == 'Z': g1['kids'] = dict(Z=dict(ZIN, x=0.5, pose=pose or dict(face='futsu')))
         full, m, _ = chars_only(g1); full = full.copy(); full.putalpha(m); SPRITE[key] = full.crop(m.getbbox())
     return SPRITE[key]
-def put_lying(im, who, expr, sx, sy, rot, pose=None):
-    """sx, sy：ねころんだ体のまん中（画面の割合）。rot＋で頭が画面の左"""
-    sp = sprite(who, expr, pose).rotate(rot, expand=True, resample=Image.BICUBIC)
+def put_lying(im, who, expr, sx, sy, rot, pose=None, squash=1.0):
+    """sx, sy：ねころんだ体のまん中（画面の割合）。rot＋で頭が画面の左。squash：体をまるめる（縦にちぢめてから横にたおす）"""
+    sp = sprite(who, expr, pose)
+    if squash != 1.0: sp = sp.resize((int(sp.width * (1 + (1 - squash) * 0.5)), int(sp.height * squash)), Image.LANCZOS)
+    sp = sp.rotate(rot, expand=True, resample=Image.BICUBIC)
     im.alpha_composite(sp, (int(FW * sx - sp.width / 2), int(FH * sy - sp.height / 2)))
 def compose_inside36(g, sun=None, dusk=0.0, night=0.0, lying=()):
     lay = Image.new('RGBA', (FW, FH))
@@ -64,14 +66,18 @@ OFF = dict(dx=3.0)                                                      # 画面
 def P(sx, sy):                                                          # 画面の位置 → 寄る前の位置（lie、dx は寄る前の割合）
     z, cx, cy = ZR14; return cx + (sx - 0.5) / z, cy + (sy - 0.5) / z
 def LIE(sx, sy, r): x, y = P(sx, sy); return (x, y, r)
-NOA = A('futsu', **OFF)                                                 # アダモは画面の外（ねころぶときは put_lying で置く）
+NOA = A('futsu', **OFF)                                                 # アダモは画面の外
+NOE = E('futsu', **OFF)
+WA = dict(adamo_kw=A('futsu', dx=-0.12, **SIT), eve_kw=E('warai', dx=-0.18, **SIT))   # 見守るアダモとイブル（画面の左にすわる）
+ZL = lambda face, x, y, r, sq=1.0: ('Z', None, x, y, r, dict(face=face), sq)          # ねころぶセッツ
 BEATS36 = [
-  ('1 ぽかぽか', dict(sun=(0.36, 0.90, 0.44, 0.09), kids={}, eve_kw=E('futsu', **OFF), adamo_kw=NOA, lying=[('A', 'uttori', 0.36, 0.875, 88)], ltext=('……ぽかぽか', 0.20, 0.84), **G36)),
-  ('2 ごろん', dict(sun=(0.50, 0.90, 0.42, 0.09), kids={}, eve_kw=E('futsu', **OFF), adamo_kw=NOA, lying=[('A', 'odoroki', 0.44, 0.875, -88)], **G36)),
-  ('3 みんなくる', dict(sun=(0.56, 0.90, 0.40, 0.085), kids=dict(Z=dict(ZIN, x=0.88)), eve_kw=E('uttori', **SIT), adamo_kw=NOA, lying=[('A', 'uttori', 0.30, 0.875, 88)], **G36)),
-  ('4 せまい', dict(sun=(0.56, 0.91, 0.40, 0.07), kids=dict(Z=dict(ZIN, x=0.72, pose=dict(head=-8))), eve_kw=E('akire', dx=-0.06, **SIT), adamo_kw=A('konwaku', dx=0.14, **SIT), stext='……せまい', **G36)),
-  ('5 かべをのぼる', dict(sun=(0.86, 0.66, 0.18, 0.20), kids=dict(Z=dict(ZIN, x=0.72, pose=dict(head=-14))), eve_kw=E('odoroki', dx=-0.06, **SIT), adamo_kw=A('odoroki', dx=0.14, rot=-10, **SIT), **G36)),
-  ('6 あした', dict(sun=(0.83, 0.46, 0.05, 0.05, 0.5, 1.0), dusk=1.0, kids=dict(Z=dict(ZIN, x=0.78, rot=6, pose=dict(face='futsu', head=8))), eve_kw=E('uttori', tilt=14, **SIT), adamo_kw=A('uttori', rot=-8, **SIT), atext='……あした', **G36)),
+  ('1 ぽかぽか', dict(sun=(0.60, 0.91, 0.66, 0.10), kids={}, eve_kw=NOE, adamo_kw=NOA, lying=[ZL('warai', 0.60, 0.885, 88)], ltext=('……ぽかぽか', 0.40, 0.85), **G36)),
+  ('2 ごろん', dict(sun=(0.70, 0.91, 0.60, 0.10), kids={}, lying=[ZL('odoroki', 0.70, 0.885, -88)], **WA, **G36)),
+  ('3 はみでる', dict(sun=(0.74, 0.91, 0.30, 0.07), kids={}, lying=[ZL('warai', 0.70, 0.885, 88)], **WA, **G36)),
+  ('4 まって', dict(sun=(0.86, 0.62, 0.22, 0.24, 1.4), kids=dict(Z=dict(ZIN, x=0.72, pose=dict(face='odoroki', head=-14, armL=150, armR=150))), stext='……まって', **WA, **G36)),
+  ('5 きえた', dict(sun=(0.83, 0.46, 0.05, 0.05, 0.6), kids=dict(Z=dict(ZIN, x=0.74, pose=dict(face='kanashii', head=10))), adamo_kw=A('futsu', dx=0.30), eve_kw=E('futsu', dx=-0.18, **SIT), **G36)),
+  ('6 あしたも、くるよ', dict(sun=(0.83, 0.46, 0.05, 0.05, 0.5, 1.0), dusk=1.0, kids=dict(Z=dict(ZIN, x=0.62, rot=10, pose=dict(face='warai', head=12))),
+                    adamo_kw=A('futsu', dx=0.10, **SIT), eve_kw=E('uttori', dx=0.22, tilt=-10, **SIT), atext='……あしたも、くるよ', **G36)),
 ]
 
 if __name__ == '__main__':
