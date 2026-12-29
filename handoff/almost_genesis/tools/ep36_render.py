@@ -80,6 +80,11 @@ BEATS36 = [
                     adamo_kw=A('futsu', dx=0.10, **SIT), eve_kw=E('uttori', dx=0.22, tilt=-10, **SIT), atext='……あしたも、くるよ', **G36)),
 ]
 
+ADREF = '--adref' in sys.argv                                          # 依頼用：いまのアダモ（コートあり）を白い背景に
+if __name__ == '__main__' and ADREF:
+    os.makedirs(OUT, exist_ok=True); set14(D=DOLLHEAD, NI=0.0, MO=1.0); sp = sprite('A', 'futsu')
+    from scipy import ndimage; a = np.array(sp); a[..., 3] = ndimage.binary_fill_holes(a[..., 3] > 0) * 255; sp = Image.fromarray(a)   # 白っぽいところのあなをうめる
+    bg = Image.new('RGBA', (sp.width + 80, sp.height + 80), 'white'); bg.alpha_composite(sp, (40, 40)); bg.convert('RGB').save(os.path.join(OUT, 'adamo_coat_ref.png')); print('ok'); sys.exit()
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     only = [a for a in sys.argv if a.startswith('--only=')]
