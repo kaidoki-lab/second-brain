@@ -26,7 +26,7 @@ def put_god37(im, cx, cy, R, glow=1.0, t=1.0, mood='heijou', shell=1.0):
     if shell > 0:
         SHELL_VIS[0] = 1.0; sh, pos = _shell_layer0(t, cx, cy, R, mood, 0.0)
         a = np.array(sh); a[..., 3] = np.clip(a[..., 3] * 1.0 * shell, 0, 255).astype(np.uint8)   # 殻は夜空でも見えるように濃く
-        c = Image.new('RGBA', (W, H)); c.alpha_composite(Image.fromarray(a), dest=(max(pos[0], 0), max(pos[1], 0)), source=(max(-pos[0], 0), max(-pos[1], 0)))
+        c = Image.new('RGBA', (W, H)); c.paste(Image.fromarray(a), pos)                    # 画面の外にはみだしても大丈夫なように paste
         im.alpha_composite(c.resize(im.size, Image.LANCZOS))
     g = np.clip(_glow_body0(t, mood, cx, cy, R) * glow, 0, 1)
     g = np.array(Image.fromarray((g * 255).astype(np.uint8)).resize(im.size, Image.BILINEAR)).astype(np.float32) / 255
