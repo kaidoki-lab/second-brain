@@ -15,7 +15,9 @@ if OLD_ADAMO:
     import adamo_puppet; _F = adamo_puppet._load(PARTS)[3]                 # A-05c 顔：ひびの入った土の顔ごと（顔の穴から見える土も古くなる）
     for _n in ('futsu', 'oowarai', 'odoroki', 'konwaku', 'hoshigaru', 'naki'):
         _F[_n] = Image.open(os.path.join(PARTS, f'adamo_oldface_fit_{_n}.png')).convert('RGBA')
-    _F['uttori'] = _F['futsu']                                          # うっとり（目をほそめる）は「ふだん」の顔                                                   # 家の中の絵の窓（画面の割合）
+    _F['uttori'] = _F['futsu']                                          # うっとり（目をほそめる）は「ふだん」の顔
+    _P = adamo_puppet._load(PARTS)[0]                                   # A-05d 脚：いまの部品と同じ大きさ・位置にそろえてある（関節はそのまま）
+    for _n in ('leg_thigh', 'leg_shin', 'foot'): _P[_n] = Image.open(os.path.join(PARTS, f'adamo_R_{_n}_old.png')).convert('RGBA')                                                   # 家の中の絵の窓（画面の割合）
 
 def sun_patch(bg, x, y, w, h, a=1.0, warm=0.0):
     """日だまり：窓からさす光の帯と、床（かべ）の明るいところ。x, y はまん中、w, h は大きさ（画面の割合）"""
@@ -76,16 +78,16 @@ def P(sx, sy):                                                          # 画面
 def LIE(sx, sy, r): x, y = P(sx, sy); return (x, y, r)
 NOA = A('futsu', **OFF)                                                 # アダモは画面の外
 NOE = E('futsu', **OFF)
-WA = dict(adamo_kw=A('futsu', dx=-0.12, **SIT), eve_kw=E('warai', dx=-0.18, **SIT))   # 見守るアダモとイブル（画面の左にすわる）
+WA = dict(adamo_kw=A('futsu', dx=-0.12, **SIT), eve_kw=E('warai', dx=-0.18))   # 見守るアダモとイブル（画面の左にすわる）
 ZL = lambda face, x, y, r, sq=1.0: ('Z', None, x, y, r, dict(face=face), sq)          # ねころぶセッツ
 BEATS36 = [
   ('1 ぽかぽか', dict(sun=(0.60, 0.91, 0.66, 0.10), kids={}, eve_kw=NOE, adamo_kw=NOA, lying=[ZL('warai', 0.60, 0.885, 88)], ltext=('……ぽかぽか', 0.40, 0.85), **G36)),
   ('2 ごろん', dict(sun=(0.70, 0.91, 0.60, 0.10), kids={}, lying=[ZL('odoroki', 0.70, 0.885, -88)], **WA, **G36)),
   ('3 はみでる', dict(sun=(0.74, 0.91, 0.30, 0.07), kids={}, lying=[ZL('warai', 0.70, 0.885, 88)], **WA, **G36)),
   ('4 まって', dict(sun=(0.86, 0.62, 0.22, 0.24, 1.4), kids=dict(Z=dict(ZIN, x=0.72, pose=dict(face='odoroki', head=-14, armL=150, armR=150))), stext='……まって', **WA, **G36)),
-  ('5 きえた', dict(sun=(0.83, 0.46, 0.05, 0.05, 0.6), kids=dict(Z=dict(ZIN, x=0.74, pose=dict(face='kanashii', head=10))), adamo_kw=A('futsu', dx=0.30), eve_kw=E('futsu', dx=-0.18, **SIT), **G36)),
+  ('5 きえた', dict(sun=(0.83, 0.46, 0.05, 0.05, 0.6), kids=dict(Z=dict(ZIN, x=0.74, pose=dict(face='kanashii', head=10))), adamo_kw=A('futsu', dx=0.30), eve_kw=E('futsu', dx=-0.18), **G36)),
   ('6 あしたも、くるよ', dict(sun=(0.83, 0.46, 0.05, 0.05, 0.5, 1.0), dusk=1.0, kids=dict(Z=dict(ZIN, x=0.62, rot=10, pose=dict(face='warai', head=12))),
-                    adamo_kw=A('futsu', dx=0.10, **SIT), eve_kw=E('uttori', dx=0.22, tilt=-10, **SIT), atext='……あしたも、くるよ', **G36)),
+                    adamo_kw=A('futsu', dx=0.10, **SIT), eve_kw=E('uttori', dx=0.22, tilt=-10), atext='……あしたも、くるよ', **G36)),
 ]
 
 FSHEET = '--faces' in sys.argv                                         # 確認用：年をとったアダモの表情6つ

@@ -66,7 +66,7 @@ def lerp(a, b, u): return tuple(x + (y - x) * u for x, y in zip(a, b))
 def watchers(t, eve='warai'):
     """見守るアダモとイブル（画面の左にすわる）"""
     ad = A('futsu', dx=-0.12, rot=1.2 * math.sin(t * 1.1), **SIT); ad['dy'] = ad.get('dy', 0.0) - 0.008 * env(AENV, t) * abs(math.sin(t * 18))
-    return dict(adamo_kw=ad, eve_kw=E(eve, dx=-0.18, tilt=3 * math.sin(t * 1.2), **SIT))
+    return dict(adamo_kw=ad, eve_kw=E(eve, dx=-0.18, tilt=3 * math.sin(t * 1.2)))
 
 def lying_z(t, x, rot, face):
     """ねころぶセッツ。ごろん（rot の向きがかわる）は、ちょっとはねて入れかわる"""
@@ -109,7 +109,7 @@ def scene_at(t):
     br = math.sin(t * 1.4)                                                  # 6 夕方、よりかかってねむる
     ad = A('futsu', dx=0.10, rot=0.8 * br, **SIT); ad['dy'] = ad.get('dy', 0.0) - 0.008 * env(AENV, t) * abs(math.sin(t * 18))
     g.update(sun=(0.83, 0.46, 0.05, 0.05, 0.5, 1.0), dusk=1.0, kids=dict(Z=dict(ZIN, x=0.62, rot=10 + 0.6 * br, sy=1 + 0.008 * br, pose=dict(face='warai', head=12))),
-             adamo_kw=ad, eve_kw=E('uttori', dx=0.22, tilt=-10 + 1.5 * br, **SIT))
+             adamo_kw=ad, eve_kw=E('uttori', dx=0.22, tilt=-10 + 1.5 * br))
     return g
 
 def make_frame(n):
