@@ -25,7 +25,7 @@ def put_god37(im, cx, cy, R, glow=1.0, t=1.0, mood='heijou', shell=1.0):
     cx, cy, R = cx * W, cy * H, R * W                                   # ゴッドンの関数は W×H の大きさで描くので、あとで画面の大きさにのばす
     if shell > 0:
         SHELL_VIS[0] = 1.0; sh, pos = _shell_layer0(t, cx, cy, R, mood, 0.0)
-        a = np.array(sh); a[..., 3] = np.clip(a[..., 3] * 1.6 * shell, 0, 255).astype(np.uint8)   # 殻は夜空でも見えるように濃く
+        a = np.array(sh); a[..., 3] = np.clip(a[..., 3] * 1.0 * shell, 0, 255).astype(np.uint8)   # 殻は夜空でも見えるように濃く
         c = Image.new('RGBA', (W, H)); c.alpha_composite(Image.fromarray(a), dest=(max(pos[0], 0), max(pos[1], 0)), source=(max(-pos[0], 0), max(-pos[1], 0)))
         im.alpha_composite(c.resize(im.size, Image.LANCZOS))
     g = np.clip(_glow_body0(t, mood, cx, cy, R) * glow, 0, 1)
@@ -61,12 +61,12 @@ ZS = dict(ZW35, x=0.50)
 BEATS37 = [
   ('1 よる', dict(kids=dict(Z=dict(ZS, pose=dict(head=-12))), **N37), None, None),
   ('2 ゴッドン', dict(kids=dict(Z=dict(ZS, pose=dict(head=-14))), stext='……ゴッドン', **N37), None, None),
-  ('3 よんだ？', dict(kids=dict(Z=dict(ZS, pose=dict(head=-12))), **N37), dict(cx=0.5, cy=0.07, R=0.45, glow=0.9, mood='konwaku'),
+  ('3 よんだ？', dict(kids=dict(Z=dict(ZS, pose=dict(head=-12))), **N37), dict(cx=0.5, cy=-0.12, R=1.0, glow=0.8, mood='konwaku'),
         [('……いま、わたしを、', 0.12), ('よんだ？', 0.18)]),
-  ('4 よばれた！', dict(kids=dict(Z=dict(ZS, pose=dict(face='odoroki', head=-14))), **N37), dict(cx=0.60, cy=0.30, R=0.45, glow=1.0, mood='yorokobi'),
+  ('4 よばれた！', dict(kids=dict(Z=dict(ZS, pose=dict(face='odoroki', head=-14))), **N37), dict(cx=0.5, cy=0.14, R=1.05, glow=1.0, mood='yorokobi'),
         [('よばれた！', 0.10), ('わたしが、よばれたのである！', 0.16)]),
-  ('5 おやすみ', dict(kids=dict(Z=dict(ZS, x=0.42, pose=dict(head=14))), stext='……おやすみ', **N37), dict(cx=0.68, cy=0.42, R=0.30, glow=0.6, mood='heijou'), None),
-  ('6 おやすみ、なのだ', dict(kids={}, **N37), dict(cx=0.62, cy=0.44, R=0.30, glow=0.75, mood='heijou'), [('……おやすみ、なのだ', 0.12)]),
+  ('5 おやすみ', dict(kids=dict(Z=dict(ZS, x=0.42, pose=dict(head=14))), stext='……おやすみ', **N37), dict(cx=0.5, cy=0.20, R=1.0, glow=0.45, mood='heijou'), None),
+  ('6 おやすみ、なのだ', dict(kids={}, **N37), dict(cx=0.5, cy=0.20, R=1.0, glow=0.6, mood='heijou'), [('……おやすみ、なのだ', 0.12)]),
 ]
 
 if __name__ == '__main__' and '--test' in sys.argv:
