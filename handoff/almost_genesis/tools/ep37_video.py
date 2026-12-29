@@ -128,7 +128,7 @@ def make_audio(path):
         for j in range(3): put(fade(tone(4200, 0.04, 0.006, attack=0.003, decay=0.02), 0.003, 0.02), t0 + j * 0.07)
     put(fade(tone(1568, 1.2, 0.012, attack=0.01, decay=0.5), 0.01, 0.5), VO['01'] + 1.0)         # ちいさく、きらっ（よんだあと）
     put(fade(noise(0.25, 0.05, lp=0.2, seed=3) + tone(90, 0.25, 0.06, attack=0.003, decay=0.08), 0.002, 0.1), LIT)   # びくっ
-    put(fade(sweep(400, 1200, 0.5, 0.02) + tone(880, 1.2, 0.015, attack=0.02, decay=0.6), 0.01, 0.4), LIT + 0.1)       # ぱっ
+    put(fade(sweep(400, 1200, 0.5, 0.02), 0.01, 0.2), LIT + 0.1); put(fade(tone(880, 1.2, 0.015, attack=0.02, decay=0.6), 0.01, 0.4), LIT + 0.1)   # ぱっ
     put(fade(sweep(300, 120, DOWN[1] - DOWN[0], 0.02) + noise(DOWN[1] - DOWN[0], 0.02, lp=0.01, seed=5), 0.6, 1.0), DOWN[0])   # ごおっと下りる
     put(fade(sweep(1400, 500, 0.35, 0.02), 0.01, 0.15), DIM[0])                                  # あわてて、しゅん
     put(fade(tone(330, 0.3, 0.02, attack=0.005, decay=0.12), 0.005, 0.15), BOW[0] + 0.2)        # ぺこっ
