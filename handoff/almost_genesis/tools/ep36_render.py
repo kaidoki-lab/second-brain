@@ -7,7 +7,10 @@ import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(HERE, 'ep35_render.py'), encoding='utf-8').read()
 exec(_src[:_src.index("REF = '--ref' in sys.argv")])
-WIN36 = (0.83, 0.46)                                                   # 家の中の絵の窓（画面の割合）
+WIN36 = (0.83, 0.46)
+COAT_OLD = '--oldcoat' in sys.argv                                     # 年をとったアダモのコート（A-05b、2026-12-29）。ためし
+if COAT_OLD:
+    _c = Image.open(os.path.join(PARTS, 'prop_coat_adamo_old.png')).convert('RGBA'); COAT_A = _c.resize(COAT_A.size, Image.LANCZOS)                                                   # 家の中の絵の窓（画面の割合）
 
 def sun_patch(bg, x, y, w, h, a=1.0, warm=0.0):
     """日だまり：窓からさす光の帯と、床（かべ）の明るいところ。x, y はまん中、w, h は大きさ（画面の割合）"""
