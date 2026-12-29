@@ -8,9 +8,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(HERE, 'ep35_render.py'), encoding='utf-8').read()
 exec(_src[:_src.index("REF = '--ref' in sys.argv")])
 WIN36 = (0.83, 0.46)
-COAT_OLD = '--oldcoat' in sys.argv                                     # 年をとったアダモのコート（A-05b、2026-12-29）。ためし
-if COAT_OLD:
-    _c = Image.open(os.path.join(PARTS, 'prop_coat_adamo_old.png')).convert('RGBA'); COAT_A = _c.resize(COAT_A.size, Image.LANCZOS)                                                   # 家の中の絵の窓（画面の割合）
+# ---- 年をとったアダモ（36話から、まろさん「アダモとしとらせたい」「36話から」2026-12-28）----
+OLD_ADAMO = '--young' not in sys.argv
+if OLD_ADAMO:
+    _c = Image.open(os.path.join(PARTS, 'prop_coat_adamo_old.png')).convert('RGBA'); COAT_A = _c.resize(COAT_A.size, Image.LANCZOS)   # A-05b コート
+    import adamo_puppet; _F = adamo_puppet._load(PARTS)[3]                 # A-05c 顔：ひびの入った土の顔ごと（顔の穴から見える土も古くなる）
+    for _n in ('futsu', 'oowarai', 'odoroki', 'konwaku', 'hoshigaru', 'naki'):
+        _F[_n] = Image.open(os.path.join(PARTS, f'adamo_oldface_fit_{_n}.png')).convert('RGBA')
+    _F['uttori'] = _F['futsu']                                          # うっとり（目をほそめる）は「ふだん」の顔                                                   # 家の中の絵の窓（画面の割合）
 
 def sun_patch(bg, x, y, w, h, a=1.0, warm=0.0):
     """日だまり：窓からさす光の帯と、床（かべ）の明るいところ。x, y はまん中、w, h は大きさ（画面の割合）"""
@@ -83,6 +88,12 @@ BEATS36 = [
                     adamo_kw=A('futsu', dx=0.10, **SIT), eve_kw=E('uttori', dx=0.22, tilt=-10, **SIT), atext='……あしたも、くるよ', **G36)),
 ]
 
+FSHEET = '--faces' in sys.argv                                         # 確認用：年をとったアダモの表情6つ
+if __name__ == '__main__' and FSHEET:
+    os.makedirs(OUT, exist_ok=True); set14(D=DOLLHEAD, NI=0.0, MO=1.0); ims = [sprite('A', n) for n in ('futsu', 'oowarai', 'odoroki', 'konwaku', 'hoshigaru', 'naki')]
+    w = max(i.width for i in ims); h = max(i.height for i in ims); sh = Image.new('RGB', (w * 3, h * 2), 'white')
+    for k, i in enumerate(ims): sh.paste(i, ((k % 3) * w, (k // 3) * h), i)
+    sh.save(os.path.join(OUT, 'adamo_old_faces_check.png')); print('ok'); sys.exit()
 ADREF = '--adref' in sys.argv                                          # 依頼用：いまのアダモ（コートあり）を白い背景に
 if __name__ == '__main__' and ADREF:
     os.makedirs(OUT, exist_ok=True); set14(D=DOLLHEAD, NI=0.0, MO=1.0); sp = sprite('A', 'futsu')
