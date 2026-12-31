@@ -60,23 +60,29 @@ def kids_at(t, many):
         out.append((i, x + 0.01 * math.sin(t * 0.7 + k), f - bob, h * min(1.0, 0.4 + p) * pop, wob, fl))
     return out
 
+VINE_IMG = {}
+def vine_img(k):
+    """M-05 のつる（parts/mother_vine_1〜3.png）を、カインコの体にまきつくように、まん中を下へまげる"""
+    if k not in VINE_IMG:
+        src = Image.open(os.path.join(PARTS, f'mother_vine_{k + 1}.png')).convert('RGBA')
+        w = int(FW * 0.66); h = int(src.height * w / src.width * 1.8); src = src.resize((w, h), Image.LANCZOS)   # 太めに
+        A = int(FH * 0.022); a = np.array(src); out = np.zeros((h + A, w, 4), np.uint8)
+        for x in range(w):
+            dy = int(A * math.sin(math.pi * x / w)); out[dy:dy + h, x] = a[:, x]
+        sh = Image.fromarray(out).getchannel('A').filter(ImageFilter.MaxFilter(5)); dark = Image.new('RGBA', sh.size, (55, 45, 25, 0)); dark.putalpha(sh)   # 暗いふちどりで、カインコのつると見分ける
+        dark.alpha_composite(Image.fromarray(out)); VINE_IMG[k] = dark
+    return VINE_IMG[k]
+VINE_POS = ((0.69, -6), (0.76, 5), (0.83, -3))                         # (高さ, 回転)
 def vines(im, u, t):
-    """母のつるが、カインコをそっとつつむ（u 0〜1）"""
+    """母のつるが、右（母のほう）からのびて、カインコをそっとつつむ（u 0〜1）"""
     if u <= 0: return
-    L = Image.new('RGBA', im.size); d = ImageDraw.Draw(L)
-    for k, (y0, s) in enumerate(((0.62, 1), (0.70, -1), (0.78, 1))):
-        pts = []
-        for j in range(int(40 * u) + 1):
-            p = j / 40; x = 0.70 - 0.44 * p; y = y0 + 0.035 * math.sin(p * math.pi * 2 * s + t * 0.8 + k)
-            pts.append((FW * x, FH * y))
-        if len(pts) > 1:
-            d.line(pts, fill=(70, 60, 30, 255), width=int(FW * 0.022), joint='curve')
-            d.line(pts, fill=(150, 175, 80, 255), width=int(FW * 0.014), joint='curve')
-        if u > 0.6:                                                       # 葉っぱ
-            for j in range(3, len(pts) - 1, 8):
-                x, y = pts[j]; r = FW * 0.018
-                d.ellipse((x - r, y - r * 0.55 - r, x + r, y + r * 0.55 - r), fill=(160, 190, 90, 255), outline=(70, 80, 40, 255), width=2)
-    im.alpha_composite(L)
+    for k, (y, r) in enumerate(VINE_POS):
+        uk = min(1.0, max(0.0, u * 1.4 - 0.2 * k))
+        if uk <= 0: continue
+        img = vine_img(k); w = img.width; vis = int(w * uk)
+        c = img.crop((w - vis, 0, w, img.height)); full = Image.new('RGBA', img.size); full.paste(c, (w - vis, 0))
+        full = full.rotate(r + 1.0 * math.sin(t * 0.9 + k), expand=True, resample=Image.BICUBIC)
+        im.alpha_composite(full, (int(FW * 0.47 - full.width / 2), int(FH * y - full.height / 2)))
 
 def scene_at(t):
     """compose38 に渡すものと、カインコのポーズ"""
