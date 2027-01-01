@@ -1,9 +1,8 @@
 """40話目「おとなになる」の完成動画を作る（1080x1920、24fps、1.5倍速）。
 使い方: python ep40_video.py 部品フォルダ 声フォルダ 出力フォルダ [--scale 0.5] [--from 秒 --to 秒] [--jobs 4] [--speed 1.5]
   絵は ep40_render.py。台本の秒で書き、動画は --speed の速さで進む。
-  朝、日だまりで子どものセッツがねころぶ → 日だまりが何度もめぐる。夜のたびに、セッツが少しずつ大きくなる
-  （まろさん「いきなり大人にかわりすぎてて」）→ 大人のセッツ、はみでる → アダモがすわりこむ → 手をひく
-  → 夕方、アダモとイヴルが日だまりでうとうと、セッツ「……あしたも、くるよ」
+  企画 v4（静止画シート v6）：子どものセッツ「……おぼえた」→ 家の入り口の前で、毎日「いってきます」「ただいま」
+  → もどるたびに少しずつ大きく → 大人のセッツがもどる → 家の中、アダモがすわりこむ、手をのばす → 夕方、うとうと「……おぼえた」
 """
 import sys, os, math, subprocess, wave
 import numpy as np
@@ -19,84 +18,67 @@ exec(_src[:_src.rindex("\nif __name__ == '__main__':")])
 FPS = 24
 
 # ---- 台本（秒） ----
-VO = {'01': 33.0}
-WHO = {'01': 'Z'}
-TXT = {'01': '……あしたも、くるよ'}
+VO = {'01': 1.8, '02': 33.2}
+WHO = {'01': 'Z', '02': 'Z'}
+TXT = {'01': '……おぼえた', '02': '……おぼえた'}
 WHISPERS = ()
 def wav_len(p):
     with wave.open(p) as w: return w.getnframes() / w.getframerate()
 VLEN = {k: wav_len(os.path.join(VOICE, k + '.wav')) for k in VO}
-CYC0, CYC = 4.0, 3.2                                   # 日だまりがめぐる：始まりと、1日の長さ
-DAYS = 5                                               # めぐる回数。夜のたびに少し大きくなる
-GROW = [('c', 1.00), ('c', 1.14), ('c', 1.28), ('a', 0.70), ('a', 0.84), ('a', 1.00)]   # 朝ごとの大きさ（c：子ども、a：大人）
-B3 = CYC0 + CYC * DAYS                                 # 20.0 はみでる
-B4, B5, B6 = B3 + 4.0, B3 + 8.5, B3 + 12.5             # すわりこむ、手をひく、夕方
-STAND = (B4, B4 + 0.8)                                 # ねころぶ → 立つ（さっと入れかえ）
-SITDOWN = (B4 + 1.2, B4 + 2.6)                         # アダモがすわりこむ
-REACH = (B5 + 0.4, B5 + 1.6)                           # 手をのばす
-DIP = (B6 - 0.8, B6 + 0.8)                             # 暗くなって夕方へ
-CHIME_T = VO['01'] + 3.4
+B2 = 5.0                                               # 家の外へ
+DAY = 4.0; DAYS = 4                                    # 1日（朝いってきます＋夕方ただいま）の長さと、くりかえす日数
+WHO_D = [('c', 1.00), ('c', 1.15), ('a', 0.56), ('a', 0.62)]   # 日ごとのセッツ（c：子ども k 倍、a：大人の k）
+B4 = B2 + DAY * DAYS                                   # 21.0 大人がもどる
+B5, B6 = B4 + 4.0, B4 + 9.0                            # 家の中（すわりこむ）、夕方
+SITDOWN = (B5 + 0.8, B5 + 2.2); REACH = (B5 + 2.4, B5 + 3.6)
+DIPS = [(B2 - 0.4, B2 + 0.4), (B5 - 0.4, B5 + 0.4), (B6 - 0.6, B6 + 0.6)] + [(B2 + d * DAY + 1.8, B2 + d * DAY + 2.2) for d in range(DAYS)] + [(B2 + d * DAY - 0.2, B2 + d * DAY + 0.2) for d in range(1, DAYS + 1)]
+CHIME_T = VO['02'] + 3.4
 BGM_TAIL = 3.0
-BGM_START = (VO['01'] + VLEN['01'] * SPEED + 2.4) / SPEED + 0.12
+BGM_START = (VO['02'] + VLEN['02'] * SPEED + 2.4) / SPEED + 0.12
 END = (BGM_START + BGM_TAIL) * SPEED
 BTEXTS = [(t0, t0 + max(1.4, VLEN[k] * SPEED + 0.6), WHO[k], TXT[k]) for k, t0 in VO.items()]
 
 def win(t, a, b, r=0.3):
     u = min(1.0, max(0.0, (t - a) / r), max(0.0, (b - t) / r)); return u * u * (3 - 2 * u)
 def lin(t, a, b): return min(1.0, max(0.0, (t - a) / (b - a)))
-def sm(u): return u * u * (3 -2 * u)
+def sm(u): return u * u * (3 - 2 * u)
+DOOR = 0.34                                            # 入り口の前（画面の割合）
 
-def watchers(t, eve='warai', bend=0.0):
-    """見守るアダモとイヴル（画面の左にすわる）"""
-    return dict(adamo_kw=A('futsu', dx=-0.12, rot=1.2 * math.sin(t * 1.1) + bend, **SIT), eve_kw=E(eve, dx=-0.18, tilt=3 * math.sin(t * 1.2)))
-
-ZK = [1.0]
-_put_lying40 = put_lying
-def put_lying(im, who, expr, sx, sy, rot, pose=None, squash=1.0):
-    """子どものセッツを ZK 倍の大きさで"""
-    if who != 'Z' or ZK[0] == 1.0: return _put_lying40(im, who, expr, sx, sy, rot, pose, squash)
-    sp = sprite(who, expr, pose); sp = sp.resize((int(sp.width * ZK[0]), int(sp.height * ZK[0])), Image.LANCZOS).rotate(rot, expand=True, resample=Image.BICUBIC)
-    im.alpha_composite(sp, (int(FW * sx - sp.width / 2), int(FH * sy - sp.height / 2)))
-
-def day_at(t):
-    """めぐる日の中：(何日目, 日の中の 0〜1, 夜の暗さ 0〜1)"""
-    d = int((t - CYC0) // CYC); u = ((t - CYC0) % CYC) / CYC
-    night = win(u, 0.70, 1.0, 0.12) if d < DAYS else 0.0
-    return d, u, night
+def walker(kind, k, x, t, face='warai', wave_=False):
+    """歩くセッツ（家の外）。kind c：子ども（ZW35 の k 倍）、a：大人（k）"""
+    bob = 0.006 * abs(math.sin(t * 9)); sw = 4 * math.sin(t * 9)
+    if kind == 'c':
+        return dict(kids=dict(Z=dict(ZW35, x=x, k=ZW35['k'] * k, feet=ZW35['feet'] - bob, rot=sw * 0.5, pose=dict(face=face, armL=20, armR=150 if wave_ else 20))))
+    return dict(kids={}, adult=dict(x=x, feet=0.975 - bob, k=k, face=face, arm_R=(120, 10) if wave_ else (sw * 2, 0), arm_L=(-sw * 2, 0)))
 
 def scene_at(t):
-    """(compose40 に渡すもの, 画面全体の夜の暗さ)"""
-    g = dict(G36); br = math.sin(t * 1.4); ZK[0] = 1.0
-    if t < CYC0:                                                            # 1 ねころぶ
-        g.update(sun=(0.60, 0.91, 0.66, 0.10), kids={}, lying=[ZL('warai', 0.60, 0.885 + 0.003 * br, 88)], **watchers(t))
+    """(compose40 に渡すもの, 夜の暗さ)"""
+    g = dict(G36); br = math.sin(t * 1.4)
+    if t < B2:                                                              # 1 おぼえた
+        cr = win(t, 1.4, 4.2, 0.4)
+        g.update(sun=SUN, kids=dict(Z=dict(ZIN, x=0.74, pose=dict(head=8))), crystal=cr, adamo_kw=A('futsu', dx=-0.10, rot=0.8 * br, **SIT), eve_kw=E('warai', dx=-0.20, tilt=2 * br))
         return g, 0.0
-    if t < B3:                                                              # 2 日だまりがめぐる。夜のまん中で大きさがかわる
-        d, u, night = day_at(t)
-        kind, k = GROW[d + 1] if u >= 0.85 else GROW[d]
-        sx = 0.42 + 0.34 * sm(min(1.0, u / 0.72)); warm = sm(lin(u, 0.45, 0.72))
-        sun = (sx, 0.91, 0.56, 0.09, 1.0 - sm(lin(u, 0.62, 0.74)), warm)
-        w = watchers(t, 'warai' if d % 2 else 'futsu', bend=-3 * (d + u) / DAYS)
-        if kind == 'c':
-            ZK[0] = k; g.update(sun=sun, kids={}, lying=[ZL('warai', 0.60, 0.885 - 0.01 * (k - 1) + 0.003 * br, 88)], **w)
-        else:
-            g.update(sun=sun, kids={}, adult=dict(x=0.62 + 0.04 * (k - 0.7), feet=0.895, rot=88, k=k, face='warai', arm_L=(-15, 0), arm_R=(15, 0)), **w)
-        return g, night
-    if t < B4:                                                              # 3 はみでる
-        g.update(sun=(0.62, 0.91, 0.40, 0.08), kids={}, adult=dict(x=0.66, feet=0.90 + 0.002 * br, rot=88, face='warai', arm_L=(-20, 0), arm_R=(20, 0)), **watchers(t, bend=-3))
+    if t < B4:                                                              # 2〜3 いってきます／ただいま を日ごとに
+        d = int((t - B2) // DAY); u = (t - B2) % DAY; kind, k = WHO_D[d]; bend = -2.0 * (d + u / DAY)
+        g['out'] = True
+        if u < 2.0:                                                         # 朝：入り口から出て、画面の右へ
+            x = DOOR + (1.15 - DOOR) * sm(lin(u, 0.2, 1.9)); g.update(walker(kind, k, x, t, wave_=u < 0.6))
+            g.update(adamo_kw=A('oowarai', dx=-0.02, rot=bend), eve_kw=E('warai', dx=-0.14))
+        else:                                                               # 夕方：右からもどる
+            x = 1.15 - (1.15 - DOOR - 0.12) * sm(lin(u, 2.1, 3.6)); g.update(walker(kind, k, x, t, wave_=u > 3.4))
+            g.update(warm=0.6, adamo_kw=A('oowarai', dx=-0.02, rot=bend), eve_kw=E('warai', dx=-0.14))
         return g, 0.0
-    if t < B5:                                                              # 4 アダモがこしをさすって、すわりこむ
-        s = sm(lin(t, *SITDOWN))
-        ad = A('konwaku' if t >= SITDOWN[0] else 'futsu', dx=-0.12 + 0.02 * s, rot=-3 - 4 * s + 2 * math.sin(t * 7) * (0 < s < 1), **SIT)
-        g.update(sun=(0.62, 0.91, 0.40, 0.08), kids={}, adamo_kw=ad, eve_kw=E('futsu' if t < SITDOWN[1] else 'kanashii' if 'kanashii' in str(E) else 'futsu', dx=-0.18 - 0.04 * s, tilt=-8 * s),
-                 adult=dict(x=0.74, feet=0.975, face='odoroki' if t >= SITDOWN[0] else 'futsu', head=-6 * s))
+    if t < B5:                                                              # 4 大人がもどる
+        x = 1.15 - (1.15 - 0.58) * sm(lin(t, B4, B4 + 1.8)); g['out'] = True
+        g.update(walker('a', 0.67, x, t if t < B4 + 1.8 else 0, wave_=t > B4 + 1.8), warm=0.6, adamo_kw=A('oowarai', dx=-0.02, rot=-8), eve_kw=E('uttori', dx=-0.14))
         return g, 0.0
-    if t < B6:                                                              # 5 手をひく
-        r = sm(lin(t, *REACH)); up = sm(lin(t, REACH[1] + 0.4, REACH[1] + 1.6))
-        g.update(sun=(0.62, 0.91, 0.40, 0.08), kids={}, adamo_kw=A('oowarai' if up > 0.3 else 'konwaku', dx=-0.12 + 0.12 * up, **({} if up > 0.5 else SIT)), eve_kw=E('warai', dx=-0.22 + 0.06 * up),
-                 adult=dict(x=0.74 - 0.04 * r, feet=0.975, face='warai', arm_L=(-55 * r, -10 * r), head=-4 * r))
+    if t < B6:                                                              # 5 すわりこむ、手をのばす
+        s = sm(lin(t, *SITDOWN)); r = sm(lin(t, *REACH))
+        g.update(sun=SUN, kids={}, adamo_kw=A('konwaku' if t >= SITDOWN[0] else 'futsu', dx=-0.10, rot=-8 - 3 * s + 2 * math.sin(t * 7) * (0 < s < 1), **SIT),
+                 eve_kw=E('futsu', dx=-0.20 - 0.04 * s, tilt=-8 * s), adult=dict(x=0.74 - 0.04 * r, feet=0.975, face='odoroki' if s > 0.3 and r < 0.2 else 'warai', arm_L=(-55 * r, -10 * r)))
         return g, 0.0
     g.update(sun=(0.32, 0.95, 0.60, 0.09, 1.0, 1.0), dusk=1.0, kids={}, adamo_kw=A('uttori', dx=0.0, rot=0.8 * br, **SIT), eve_kw=E('uttori', dx=-0.08, tilt=-10 + 1.5 * br),
-             adult=dict(x=0.84, feet=0.975, face='warai', sit=1.0, head=8 + 2 * br, arm_L=(-8, 0), arm_R=(8, 0)))
+             adult=dict(x=0.80, feet=0.975, face='futsu', head=8 + 2 * br), acrystal=win(t, VO['02'] - 0.6, END, 0.6))
     return g, 0.0
 
 def make_frame(n):
@@ -104,13 +86,11 @@ def make_frame(n):
     set14(D=DOLLHEAD, NI=0.0, MO=1.0)
     g, night = scene_at(t)
     for t0, t1, who, txt in BTEXTS:
-        if t0 <= t < t1: g['atext40'] = txt
+        if not (t0 <= t < t1): continue
+        if g.get('adult'): g['atext40'] = txt
+        else: g['stext'] = txt
     im = compose40(**g).convert('RGB')
-    if night > 0:                                                         # 夜：部屋ごと暗く青く
-        a = np.array(im).astype(np.float32); a = a * (1 - 0.72 * night) + np.array([14, 16, 36]) * 0.72 * night; im = Image.fromarray(a.clip(0, 255).astype(np.uint8))
-    if STAND[0] <= t < STAND[1]:                                          # ねころぶ → 立つ（さっと入れかえ）
-        pass
-    dip = win(t, DIP[0], DIP[1], 0.7)
+    dip = max([win(t, a, b, 0.2) for a, b in DIPS] + [0])
     if dip > 0: im = Image.blend(im, Image.new('RGB', im.size, 'black'), dip)
     if t < 0.6: im = Image.blend(Image.new('RGB', im.size, 'black'), im, t / 0.6)
     im.save(os.path.join(OUTDIR, 'frames', f'{n:04d}.png'))
@@ -137,17 +117,17 @@ def make_audio(path):
     def put(x, t, g=1.0):
         i = int(SR * t); j = min(len(mix), i + len(x)); mix[i:j] += x[:j - i] * g
     mix += noise(END, 0.02, lp=0.004, seed=9) * (0.7 + 0.3 * np.sin(tt * 0.8))                 # しずかな風
-    put(fade(tone(392, 3.0, 0.015, attack=0.5, decay=2.0) + tone(587, 3.0, 0.01, attack=0.5, decay=2.0), 0.5, 1.0), 0.6)   # ぽかぽか
-    for d in range(DAYS):                                                                       # めぐる日：朝の小鳥、夜の虫、大きくなる「ぽん」
-        t0 = CYC0 + d * CYC
-        for j in range(2): put(fade(sweep(2600, 3400, 0.07, 0.012), 0.005, 0.03), t0 + 0.3 + j * 0.11)
-        put(fade(noise(CYC * 0.3, 0.012, lp=0.5, seed=d) * np.sin(np.arange(int(SR * CYC * 0.3)) / SR * 2 * np.pi * 30), 0.1, 0.2), t0 + CYC * 0.70)
-        put(fade(tone(523 + 60 * d, 0.5, 0.02, attack=0.01, decay=0.25), 0.01, 0.2), t0 + CYC * 0.86)
-    for k, f in enumerate((392, 494, 587)): put(fade(tone(f, 2.0, 0.014, attack=0.2, decay=1.0), 0.2, 0.8), B3 + 0.2 + k * 0.3)   # おとなになった
+    put(fade(tone(1568, 0.5, 0.02, attack=0.005, decay=0.2) + tone(2093, 0.5, 0.012, attack=0.005, decay=0.15), 0.005, 0.2), 1.4)   # 結晶ぴかっ
+    for d in range(DAYS + 1):
+        t0 = B2 + d * DAY
+        for j in range(2): put(fade(sweep(2600, 3400, 0.07, 0.012), 0.005, 0.03), t0 + 0.2 + j * 0.11)   # 朝の小鳥
+        for j in range(5): put(fade(tone(210 + 20 * min(d, 3), 0.05, 0.02, attack=0.002, decay=0.02), 0.002, 0.02), t0 + (0.3 if d < DAYS else 0.0) + j * 0.32)   # 足音
+        put(fade(tone(440 + 30 * d, 0.6, 0.012, attack=0.05, decay=0.3) + tone(554 + 37 * d, 0.6, 0.008, attack=0.05, decay=0.3), 0.05, 0.3), t0 + 3.4 if d < DAYS else B4 + 1.8)   # ただいま
     for k in range(4): put(fade(tone(170, 0.06, 0.03, attack=0.003, decay=0.025), 0.002, 0.03), SITDOWN[0] + k * 0.35)   # よいしょ
     put(fade(sweep(500, 380, 0.6, 0.015), 0.1, 0.3), SITDOWN[1])                                # こし
     put(fade(sweep(400, 700, 0.5, 0.015), 0.05, 0.25), REACH[0])                                # 手をのばす
     for k, f in enumerate((330, 415, 494)): put(fade(tone(f, 2.4, 0.016, attack=0.3, decay=1.2), 0.3, 0.9), B6 + 0.4 + k * 0.4)   # 夕方
+    put(fade(tone(1568, 0.8, 0.016, attack=0.05, decay=0.4), 0.05, 0.3), VO['02'] - 0.5)       # 結晶がやさしく光る
     for k, f in enumerate((523, 659, 784, 1046)): put(fade(tone(f, 2.4, 0.022, attack=0.01, decay=1.1), 0.01, 1.0), CHIME_T + k * 0.25)   # ぽろろん（しめ）
     mix *= np.interp(tt, [0, END - 1.5, END], [1, 1, 0])
     if SPEED != 1.0:
