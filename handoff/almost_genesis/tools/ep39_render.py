@@ -76,6 +76,31 @@ def seal(im, u, t=0.0):
         if DARK39[0] > 0: q = np.array(full); q[..., :3] = (q[..., :3] * (1 - 0.6 * DARK39[0]) + np.array([10, 12, 24]) * 0.6 * DARK39[0]).astype(np.uint8); full = Image.fromarray(q)
         im.alpha_composite(full, (int(FW * HOLE[0] - full.width / 2), int(FH * (HOLE[1] + dy) - full.height / 2)))
 
+KID_EYES = {0: [[0.46, 0.515, 0.0262], [0.794, 0.517, 0.0269]], 1: [[0.315, 0.495, 0.0341], [0.597, 0.487, 0.0317]], 2: [[0.57, 0.714, 0.0318], [0.807, 0.713, 0.0304]], 3: [[0.156, 0.507, 0.0335], [0.405, 0.507, 0.034]]}   # 子の目（絵の幅と高さに対する割合、半径）
+REDEYE = [()]                                                           # 子ごとの赤い目の強さ（0〜1）
+def put_kids38(im, kids):
+    """生まれた子（38話と同じ）。REDEYE が入っていれば、目が赤く光る"""
+    glow = Image.new('RGBA', im.size)
+    for n, (i, x, f, h, r, fl) in enumerate(kids):
+        img = fit(KIDS38[i], h).copy(); e = REDEYE[0][n] if n < len(REDEYE[0]) else 0.0
+        if e > 0:
+            d = ImageDraw.Draw(img)
+            for ex, ey, er in KID_EYES[i]:
+                cx, cy, rr = ex * img.width, ey * img.height, er * img.height * 1.05
+                d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=(int(40 + 215 * e), int(25 + 20 * e), int(20 + 10 * e), 255))
+                d.ellipse((cx - rr * 0.35, cy - rr * 0.6, cx + rr * 0.05, cy - rr * 0.2), fill=(255, 190, 150, int(200 * e)))
+        if fl: img = img.transpose(Image.FLIP_LEFT_RIGHT)
+        if r: img = img.rotate(r, expand=True, resample=Image.BICUBIC)
+        pos = (int(FW * x - img.width / 2), int(FH * f - img.height))
+        im.alpha_composite(img, pos)
+        if e > 0:                                                         # 目のまわりの赤い光
+            gd = ImageDraw.Draw(glow)
+            for ex, ey, er in KID_EYES[i]:
+                exx = (1 - ex) if fl else ex; w0, h0 = fit(KIDS38[i], h).size
+                cx = pos[0] + (img.width - w0) / 2 + exx * w0; cy = pos[1] + (img.height - h0) / 2 + ey * h0; rr = er * h0 * 3.0
+                gd.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=(255, 40, 20, int(110 * e)))
+    if REDEYE[0]: im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(FW * 0.012)))
+
 def compose39(mound=0.0, vine=None, tag=None, sealed=0.0, **g):
     MOUND[0] = mound; DARK39[0] = g.get('night', 0.0)
     im = compose38(**g)

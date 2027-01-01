@@ -33,8 +33,8 @@ GLOW = (12.6, 17.6)                     # つるがあたたかく光る
 PULL = (18.6, 25.0); GONE = (24.0, 25.2)   # 穴へひきこむ → 見えなくなる
 SEAL = (25.0, 27.0)                     # 穴がとじる
 TAG = (27.2, 30.2); SINK = (30.2, 31.2) # 札がうかんで、ちかちか → しずむ
-NIGHT_T = (31.6, 32.6); NEAR = (31.2, 33.4); EYE_T = (33.4, 34.0)
-DON_T = 34.8
+NIGHT_T = (31.6, 32.6); NEAR = (31.2, 33.4); EYE_T = (33.6, 34.2)
+DON_T = 35.6
 BGM_TAIL = 3.0
 BGM_START = DON_T / SPEED + 0.12
 END = (BGM_START + BGM_TAIL) * SPEED
@@ -53,7 +53,8 @@ def kids_at(t):
         i, x0, f0, h, r, fl = a; x1 = b[1]
         play = (1 - u) * 0.03 * math.sin(t * (0.9 + 0.2 * k) + k * 1.7)
         hop = (1 - u) * 0.010 * abs(math.sin(t * (3 + k % 3) + k)) + u * 0.003 * abs(math.sin(t * 2 + k))
-        out.append((i, x0 + (x1 - x0) * u + play, f0 + (b[2] - f0) * u - hop, h, 4 * math.sin(t * (2 + k % 2) + k * 1.3) * (1 - 0.7 * u), fl))
+        gr = 1 + 0.25 * lin(t, 0, TAG[0]) + 0.45 * sm(lin(t, TAG[0], NEAR[1]))   # 子たちも大きくなる（まろさん）
+        out.append((i, x0 + (x1 - x0) * u + play, f0 + (b[2] - f0) * u - hop, h * gr, 4 * math.sin(t * (2 + k % 2) + k * 1.3) * (1 - 0.7 * u), fl))
     return out
 
 def tag_u(t):
@@ -69,6 +70,7 @@ def scene_at(t):
     br = math.sin(t * 1.4)
     m = sm(lin(t, *MORPH))
     base = dict(sheep=SIT33, mother=dict(SIDE, rot=-4 + 0.8 * math.sin(t * 1.2)), nest=NEST38, mound=round(m, 3), kids38=kids_at(t), t=t)
+    REDEYE[0] = ()
     if t < PULL[0]:                                                         # ねむる → 顔がしずむ → 目をあける
         s = sm(lin(t, *STEP))
         kd = dict(K33, x=0.46 + 0.04 * s, feet=0.95 + 0.02 * s, rot=-10 * (1 - s) + 0.6 * br, sy=1 + 0.006 * br)
@@ -82,7 +84,8 @@ def scene_at(t):
         vine = dict(u=1.0, cx=0.51, feet=f, k=k, glow=0.4 * (1 - p), t=t)
         return dict(base, kids=dict(K=kd), vine=vine, fade=sm(lin(t, *GONE))), dict(face='warai', head=-4), D_WORK
     nt = sm(lin(t, *NIGHT_T)); tu, ty = tag_u(t)
-    eye = (0.10, 0.36, sm(lin(t, *EYE_T))) if t >= EYE_T[0] else None
+    eye = None                                                              # ヘビの目はやめた（まろさん）→ 子たちの目が赤くなる
+    REDEYE[0] = tuple(sm(lin(t, EYE_T[0] + 0.15 * k, EYE_T[1] + 0.15 * k)) for k in range(6)) if t >= EYE_T[0] else ()
     return dict(base, kids={}, sealed=sm(lin(t, *SEAL)), tag=(0.50, HOLE[1] + ty, tu) if tu > 0 else None, night=round(nt, 2), eye=eye), {}, (D_WORK if nt < 0.5 else D_NIGHT)
 
 def dolls_at(t, base):
