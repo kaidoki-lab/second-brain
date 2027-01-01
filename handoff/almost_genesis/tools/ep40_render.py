@@ -25,22 +25,37 @@ def put_adult(im, x, feet, rot=0.0, k=1.0, dark=0.0, **pose):
     im.alpha_composite(img, (int(X), int(Y)))
     SA_LAST[0] = ((FW * x, FH * feet - FH * SA_H * k * 0.62), FH * feet - FH * SA_H * k)
 
-# ---- かべの棚と、おぼえた結晶のかけら（企画 v2）----
-SHELF_X = (0.44, 0.96); SHELF_Y = (0.705, 0.625, 0.545)               # 棚板（左はし、右はし）と3段の高さ
-PER_ROW = 11
+# ---- おぼえた結晶のかけらを、石のかべのすきまにうめる（企画 v2、まろさん「棚がおかしい」→ かべのすきま）----
+def _slots(n=40):
+    """かべ（画面の右半分）の石と石のすきま（暗いところ）から、かけらをうめる場所をえらぶ。セッツの手がとどくあたりから外へ"""
+    from scipy import ndimage
+    g = np.array(HOUSE_IN.convert('L').resize((FW, FH))).astype(np.float32)
+    loc = ndimage.uniform_filter(g, int(FW * 0.05)); gap = (g < loc - 18)
+    yy, xx = np.mgrid[0:FH, 0:FW]; area = (xx > FW * 0.46) & (xx < FW * 0.97) & (yy > FH * 0.50) & (yy < FH * 0.70)
+    area &= ((xx - FW * 0.83) ** 2 + ((yy - FH * 0.46) * 0.56) ** 2) > (FW * 0.11) ** 2      # 窓はさける
+    ys, xs = np.where(gap & area); rnd = np.random.default_rng(40); pick = []
+    for i in rnd.permutation(len(xs)):
+        x, y = xs[i], ys[i]
+        if all((x - a) ** 2 + (y - b) ** 2 > (FW * 0.055) ** 2 for a, b in pick): pick.append((x, y))
+        if len(pick) >= n: break
+    pick.sort(key=lambda q: math.hypot(q[0] - FW * 0.70, (q[1] - FH * 0.66) * 1.3))
+    return [(x / FW, y / FH, int(rnd.integers(-25, 25))) for x, y in pick]
+SLOTS = _slots()
+N_ALL = len(SLOTS)
 def put_shelf(im, n, dark=0.0, glow=0.5):
-    """棚板3段と、かけら n こ（下の段から左→右へ）"""
-    d = ImageDraw.Draw(im); th = FH * 0.010
-    col = tuple(int(c * (1 - dark)) for c in (128, 82, 48)); edge = tuple(int(c * (1 - dark)) for c in (80, 48, 26))
-    for y in SHELF_Y:
-        d.rectangle((FW * SHELF_X[0], FH * y, FW * SHELF_X[1], FH * y + th), fill=col + (255,), outline=edge + (255,), width=2)
-        for bx in (SHELF_X[0] + 0.03, SHELF_X[1] - 0.03):                  # ささえ
-            d.polygon([(FW * bx, FH * y + th), (FW * (bx + 0.012), FH * y + th), (FW * bx, FH * y + th + FH * 0.02)], fill=edge + (255,))
-    step = (SHELF_X[1] - SHELF_X[0] - 0.06) / (PER_ROW - 1)
-    for i in range(int(n)):
-        r, c = divmod(i, PER_ROW)
-        if r >= len(SHELF_Y): break
-        put_piece(im, SHELF_X[0] + 0.03 + step * c, SHELF_Y[r] - 0.020, h=0.036, rot=(i * 37 % 11) - 5, glow=glow * (1 - 0.5 * dark))
+    """かべのすきまに、かけら n こ。すきまの暗い穴にさしこんで、下半分はかべの中にかくれる"""
+    n = min(int(n), N_ALL)
+    if n <= 0: return
+    G = Image.new('RGBA', im.size); gd = ImageDraw.Draw(G); S = Image.new('RGBA', im.size); sd = ImageDraw.Draw(S); P = Image.new('RGBA', im.size)
+    for i in range(n):
+        x, y, r = SLOTS[i]; X, Y = FW * x, FH * y; h = FH * 0.024
+        sd.ellipse((X - h * 0.32, Y - h * 0.10, X + h * 0.32, Y + h * 0.22), fill=(40, 22, 14, 200))          # すきまの穴
+        p = PIECE.resize((max(2, int(PIECE.width * h / PIECE.height)), max(2, int(h))), Image.LANCZOS)
+        p = p.crop((0, 0, p.width, int(p.height * 0.62)))                                                     # 下はかべの中
+        p = p.rotate(r * 0.6, resample=Image.BICUBIC, expand=True); P.alpha_composite(p, (int(X - p.width / 2), int(Y - p.height + h * 0.08)))
+        R = FW * 0.018; gd.ellipse((X - R, Y - R * 1.5, X + R, Y + R * 0.6), fill=(150, 255, 245, int(120 * glow)))
+    im.alpha_composite(S.filter(ImageFilter.GaussianBlur(FW * 0.002)))
+    im.alpha_composite(G.filter(ImageFilter.GaussianBlur(FW * 0.008))); im.alpha_composite(P)
 
 def zoom_at(im, cx, cy, z):
     """画面の (cx, cy) を中心に z 倍に寄る"""
@@ -85,13 +100,13 @@ ZOOM_SHELF = (0.70, 0.62, 2.6)
 BEATS40 = [
   ('1 おぼえた', dict(sun=(0.30, 0.95, 0.60, 0.09), kids=dict(Z=dict(ZIN, x=0.74, pose=dict(head=8))), crystal=1.0, stext='……おぼえた',
                     adamo_kw=A('futsu', dx=-0.10, **SIT), eve_kw=E('warai', dx=-0.20), **G36)),
-  ('2 棚におく', dict(sun=(0.30, 0.95, 0.60, 0.09), kids=dict(Z=dict(ZSH, pose=dict(head=-14, armL=140, armR=20))), shelf=1, **WA, **G36)),
-  ('3 ふえていく', dict(sun=(0.30, 0.95, 0.60, 0.09, 1.0, 0.6), dusk=0.5, kids={}, shelf=17, close=ZOOM_SHELF, hand=dict(kind='c', x=0.62, y=0.50, h=0.30, rot=-10), eve_kw=NOE, adamo_kw=NOA, **G36)),
-  ('4 大人の手', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=32, close=ZOOM_SHELF, hand=dict(kind='a', x=0.70, y=0.24, h=0.48, rot=-8), eve_kw=NOE, adamo_kw=NOA, **G36)),
-  ('5 ひく', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=33, adult=dict(x=0.78, feet=0.975, face='futsu', head=-6, arm_L=(-150, -10)), **WA, **G36)),
-  ('6 すわりこむ', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=33, adamo_kw=A('konwaku', dx=-0.10, rot=-7, **SIT), eve_kw=E('futsu', dx=-0.24, tilt=-8),
+  ('2 かべにうめる', dict(sun=(0.30, 0.95, 0.60, 0.09), kids=dict(Z=dict(ZSH, pose=dict(head=-14, armL=140, armR=20))), shelf=1, **WA, **G36)),
+  ('3 ふえていく', dict(sun=(0.30, 0.95, 0.60, 0.09, 1.0, 0.6), dusk=0.5, kids={}, shelf=14, close=ZOOM_SHELF, hand=dict(kind='c', x=0.55, y=0.50, h=0.30, rot=-10), eve_kw=NOE, adamo_kw=NOA, **G36)),
+  ('4 大人の手', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=N_ALL - 1, close=ZOOM_SHELF, hand=dict(kind='a', x=0.60, y=0.30, h=0.48, rot=-8), eve_kw=NOE, adamo_kw=NOA, **G36)),
+  ('5 ひく', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=N_ALL, adult=dict(x=0.78, feet=0.975, face='futsu', head=-6, arm_L=(-150, -10)), **WA, **G36)),
+  ('6 すわりこむ', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=N_ALL, adamo_kw=A('konwaku', dx=-0.10, rot=-7, **SIT), eve_kw=E('futsu', dx=-0.24, tilt=-8),
                       adult=dict(x=0.70, feet=0.975, face='warai', arm_L=(-55, -10)), **G36)),
-  ('7 おぼえた', dict(sun=(0.32, 0.95, 0.60, 0.09, 1.0, 1.0), dusk=1.0, kids={}, shelf=33, adamo_kw=A('uttori', dx=0.0, **SIT), eve_kw=E('uttori', dx=-0.08, tilt=-10),
+  ('7 おぼえた', dict(sun=(0.32, 0.95, 0.60, 0.09, 1.0, 1.0), dusk=1.0, kids={}, shelf=N_ALL, adamo_kw=A('uttori', dx=0.0, **SIT), eve_kw=E('uttori', dx=-0.08, tilt=-10),
                     adult=dict(x=0.80, feet=0.975, face='warai', head=8), acrystal=1.0, atext40='……おぼえた', **G36)),
 ]
 
