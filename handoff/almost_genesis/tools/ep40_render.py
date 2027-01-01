@@ -84,7 +84,11 @@ _HOUSE0 = HOUSE_IN
 def compose40(adult=None, atext40=None, shelf=0, crystal=0.0, acrystal=0.0, hand=None, close=None, piece=None, **g):
     global HOUSE_IN
     hb = _HOUSE0.copy().convert('RGBA'); put_shelf(hb, shelf); HOUSE_IN = hb.convert(_HOUSE0.mode)   # 棚はかべの絵に入れる（キャラのうしろ）
-    im = compose36(**g); HOUSE_IN = _HOUSE0
+    if g.pop('out', False):                                             # 家の外（入り口の前、35・37話の引いた画）
+        g = dict(g, zoom=ZW); [g.pop(k, None) for k in ('sun', 'dusk', 'night', 'lying', 'ltext')]
+        im = compose35(scene='out', house=dict(build=1.0), **g)
+    else: im = compose36(**g)
+    HOUSE_IN = _HOUSE0
     if crystal: put_crystal(im, crystal)
     if piece: put_piece(im, **piece)
     if adult: put_adult(im, dark=0.25 * g.get('dusk', 0.0), **adult); put_adult_crystal(im, acrystal)
@@ -99,9 +103,9 @@ SUN = (0.30, 0.95, 0.60, 0.09)
 BEATS40 = [
   ('1 おぼえた', dict(sun=SUN, kids=dict(Z=dict(ZIN, x=0.74, pose=dict(head=8))), crystal=1.0, stext='……おぼえた',
                     adamo_kw=A('futsu', dx=-0.10, **SIT), eve_kw=E('warai', dx=-0.20), **G36)),
-  ('2 でかける', dict(sun=SUN, kids=dict(Z=dict(ZIN, x=0.92, rot=-8, pose=dict(face='warai', head=-6, armL=40, armR=40))), adamo_kw=A('oowarai', dx=-0.10, **SIT), eve_kw=E('warai', dx=-0.20), **G36)),
+  ('2 でかける', dict(out=True, kids=dict(Z=dict(ZW35, x=0.50, rot=-6, pose=dict(face='warai', head=-6, armL=40, armR=40))), adamo_kw=A('oowarai', dx=-0.02), eve_kw=E('warai', dx=-0.14), **G36)),
   ('3 めぐる', dict(sun=(0.62, 0.92, 0.50, 0.08, 1.0, 0.7), dusk=0.6, kids={}, adamo_kw=A('futsu', dx=-0.10, rot=-5, **SIT), eve_kw=E('futsu', dx=-0.20, tilt=-6), **G36)),
-  ('4 ただいま', dict(sun=SUN, kids={}, adamo_kw=A('odoroki', dx=-0.10, rot=-6, **SIT), eve_kw=E('odoroki', dx=-0.20), adult=dict(x=0.80, feet=0.975, face='warai', arm_R=(60, 10)), **G36)),
+  ('4 ただいま', dict(out=True, kids={}, adamo_kw=A('odoroki', dx=-0.02, rot=-6), eve_kw=E('odoroki', dx=-0.14), adult=dict(x=0.58, feet=0.975, k=0.67, face='warai', arm_R=(60, 10)), **G36)),
   ('5 すわりこむ', dict(sun=SUN, kids={}, adamo_kw=A('konwaku', dx=-0.10, rot=-8, **SIT), eve_kw=E('futsu', dx=-0.24, tilt=-8),
                       adult=dict(x=0.70, feet=0.975, face='warai', arm_L=(-55, -10)), **G36)),
   ('6 おぼえた', dict(sun=(0.32, 0.95, 0.60, 0.09, 1.0, 1.0), dusk=1.0, kids={}, adamo_kw=A('uttori', dx=0.0, **SIT), eve_kw=E('uttori', dx=-0.08, tilt=-10),
