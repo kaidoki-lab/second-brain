@@ -33,6 +33,40 @@ def put_eyes40(im, n, t=1.0):
             g.ellipse((cx - r * 3, cy - r * 3, cx + r * 3, cy + r * 3), fill=(255, 30, 10, int(140 * o)))
     im.alpha_composite(G.filter(ImageFilter.GaussianBlur(FW * 0.01))); im.alpha_composite(L)
 
+# ---- まちの外まであふれる子たち（まろさん「洪水を起こすには数が少なくないか？もっと溢れていないと」→ まちの外まであふれる）
+KID_EYES40 = {0: [[0.46, 0.515, 0.0262], [0.794, 0.517, 0.0269]], 1: [[0.315, 0.495, 0.0341], [0.597, 0.487, 0.0317]],
+              2: [[0.57, 0.714, 0.0318], [0.807, 0.713, 0.0304]], 3: [[0.156, 0.507, 0.0335], [0.405, 0.507, 0.034]]}   # ep39 と同じ
+KIDS40 = []
+for _i in range(4):
+    _k = Image.open(os.path.join(PARTS, f'mother_kid_{_i + 1}.png')).convert('RGBA'); _a = np.array(_k).astype(np.float32)
+    _a[..., :3] = _a[..., :3] * 0.45 + np.array([10, 12, 30]) * 0.55          # 夜の色
+    _k = Image.fromarray(_a.clip(0, 255).astype(np.uint8)); _d = ImageDraw.Draw(_k)
+    for ex, ey, er in KID_EYES40[_i]:
+        cx, cy, rr = ex * _k.width, ey * _k.height, er * _k.height * 1.15
+        _d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=(255, 50, 30, 255))
+    KIDS40.append(_k)
+_RC = random.Random(400); CROWD = []
+for _ in range(520):
+    y = 0.42 + 0.58 * _RC.random() ** 0.8; x = _RC.random() * 1.2 - 0.1
+    CROWD.append((x, y, _RC.randrange(4), _RC.random() < 0.5, _RC.random() * 6.28))
+CROWD.sort(key=lambda c: math.hypot((c[0] - 0.5) * 0.55, (c[1] - GAP[0]) * 1.6))  # すきまに近い順にあふれ出す
+_SPR = {}
+def put_crowd(im, u, t=1.0):
+    """u 0〜1：すきまから出て、まちの外の荒れ地までうめつくす"""
+    n = int(len(CROWD) * u)
+    if n <= 0: return
+    L = Image.new('RGBA', im.size); G = Image.new('RGBA', im.size); g = ImageDraw.Draw(G)
+    for x, y, i, fl, ph in sorted(CROWD[:n], key=lambda c: c[1]):
+        h = FH * (0.018 + 0.075 * (y - 0.40) / 0.60); key = (i, fl, int(h))
+        if key not in _SPR:
+            sp = KIDS40[i].resize((max(1, int(KIDS40[i].width * h / KIDS40[i].height)), max(1, int(h))), Image.LANCZOS)
+            _SPR[key] = sp.transpose(Image.FLIP_LEFT_RIGHT) if fl else sp
+        sp = _SPR[key]; hop = abs(math.sin(t * 5 + ph)) * h * 0.12
+        X, Y = int(FW * (x + 0.006 * math.sin(t * 2 + ph)) - sp.width / 2), int(FH * y - sp.height - hop)
+        L.alpha_composite(sp, (max(-sp.width, min(FW, X)), Y)) if -sp.width < X < FW else None
+        r = h * 0.09; g.ellipse((X + sp.width / 2 - r * 4, Y + sp.height * 0.5 - r * 3, X + sp.width / 2 + r * 4, Y + sp.height * 0.5 + r * 3), fill=(255, 30, 10, 70))
+    im.alpha_composite(G.filter(ImageFilter.GaussianBlur(FW * 0.006))); im.alpha_composite(L)
+
 def put_beam40(im, a, tx=0.5, ty=0.47, t=1.0):
     """ゴッドンの光の帯：まっすぐ下へ。屋根ではねかえって、外へちらばる"""
     if a <= 0: return
@@ -70,12 +104,12 @@ OK_LOG = [('SYSTEM', 'Adamo + Evru : ok', 'ok'), ('SYSTEM', 'Settsu : ok', 'ok')
 ERR_LOG = OK_LOG + [('SYSTEM', 'Kainko 🔒 : protect … ERROR', 'err')]
 def unk_log(n): return ERR_LOG + [('SYSTEM', '??? : unknown', 'unk')] * n
 
-def compose40(god=None, beam=0.0, eyes=0.0, log=None, logbig=0.0, gt=None, t=1.0):
+def compose40(god=None, beam=0.0, eyes=0.0, crowd=0.0, log=None, logbig=0.0, gt=None, t=1.0):
     im = TOWN40.copy(); put_stars(im, t)
     if god: im = put_god37(im, t=t, **god)
     put_beam40(im, beam, t=t)
-    if log: im = log40(im, log, t=t, big=logbig)
-    put_eyes40(im, eyes, t)                                             # 赤い目は、ゴッドンの光やログの上にも見える
+    put_eyes40(im, eyes, t); put_crowd(im, crowd, t)                    # 赤い目とあふれる子たちは
+    if log: im = log40(im, log, t=t, big=logbig)                        # ログはいちばん上、ゴッドンの光やログの上にも見える
     if gt: god_text(im, gt, god['mood'] if god else 'heijou', size=0.06, t=t)
     return im
 
@@ -86,8 +120,8 @@ BEATS40 = [
   ('2 カインコ？', dict(god=dict(G_HI, glow=1.0, mood='error'), log=ERR_LOG, gt=[('……カインコ？', 0.12)])),
   ('3 とどかない', dict(god=dict(G_HI, mood='shiko'), beam=1.0, log=ERR_LOG)),
   ('4 のぞく', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.55, mood='fuman'), log=ERR_LOG, gt=[('……なにを、', 0.14), ('かくしておる', 0.20)])),
-  ('5 赤い目', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.45, mood='fuan'), eyes=14, log=ERR_LOG)),
-  ('6 つくっておらぬ', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.25, mood='teishi'), eyes=14, log=unk_log(30), logbig=1.0, gt=[('……わたしは、', 0.12), ('つくっておらぬ', 0.18)])),
+  ('5 あふれだす', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.45, mood='fuan'), eyes=14, crowd=0.18, log=ERR_LOG)),
+  ('6 あふれる／つくっておらぬ', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.25, mood='teishi'), eyes=14, crowd=1.0, log=unk_log(30), logbig=1.0, gt=[('……わたしは、', 0.12), ('つくっておらぬ', 0.18)])),
 ]
 
 if __name__ == '__main__':
