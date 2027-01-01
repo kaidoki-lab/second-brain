@@ -42,6 +42,11 @@ class SettsuAdult:
         self.P = {k: Image.open(os.path.join(parts, f'settsu2_{k}.png')).convert('RGBA') for k in
                   ('body', 'upper_L', 'lower_L', 'upper_R', 'lower_R', 'thigh_L', 'shin_L', 'thigh_R', 'shin_R')}
         self.W, self.H = self.P['body'].size; self.faces = {}
+        import cv2                                                          # 顔をかえるときは、もとの目と口を消した頭を使う（消さないと目が二重になり、まゆげのように見える）
+        a = np.array(self.P['body']); cx, cy, r = HEAD; yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        m = ((a[..., :3].astype(int).sum(2) < 330) & ((xx - cx) ** 2 + (yy - cy) ** 2 < (r * 0.72) ** 2)).astype(np.uint8) * 255
+        m = cv2.dilate(m, np.ones((7, 7), np.uint8)); rgb = cv2.inpaint(np.ascontiguousarray(a[..., :3]), m, 9, cv2.INPAINT_TELEA)
+        b = a.copy(); b[..., :3] = rgb; self.P['body_clean'] = Image.fromarray(b)
         for f in ('futsu', 'warai', 'odoroki', 'kanashii', 'ikari', 'naki_warai'):
             fp = os.path.join(parts, f'settsu_face_{f}.png')
             if os.path.exists(fp): self.faces[f] = Image.open(fp).convert('RGBA')
@@ -69,8 +74,9 @@ class SettsuAdult:
             sh2 = sh2.rotate(knee, resample=Image.BICUBIC, center=kn2)
             C.alpha_composite(sh2); C.alpha_composite(th2)
         leg('L', *leg_L); leg('R', *leg_R)
-        top = Image.new('RGBA', (W, H)); top.alpha_composite(self.P['body'])
-        if face and face in self.faces:
+        top = Image.new('RGBA', (W, H)); chg = bool(face) and face != 'futsu' and face in self.faces   # 「ふつう」はもとの絵の顔のまま
+        top.alpha_composite(self.P['body_clean' if chg else 'body'])
+        if chg:
             cx, cy, r = HEAD; f = self.faces[face]; f = f.resize((int(2 * r * 1.02), int(2 * r * 1.02 * f.height / f.width)), Image.LANCZOS)
             from PIL import ImageDraw
             hm = Image.new('L', (W, H)); ImageDraw.Draw(hm).ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)

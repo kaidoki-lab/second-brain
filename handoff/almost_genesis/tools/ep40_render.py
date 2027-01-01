@@ -94,20 +94,18 @@ def compose40(adult=None, atext40=None, shelf=0, crystal=0.0, acrystal=0.0, hand
         m, top = SA_LAST[0]; balloon(im, atext40, (min(max(m[0], FW * 0.25), FW * 0.75), m[1]), max(top, FH * 0.22), size=min(0.06, 0.80 / len(atext40)))
     return im
 
-# ---- 40話目の静止画（企画 v2）----
-ZSH = dict(ZIN, x=0.78)                                                 # 棚の前のセッツ
-ZOOM_SHELF = (0.70, 0.62, 2.6)
+# ---- 40話目の静止画（企画 v3：結晶はふやさない。セッツは出ていき、大人になってもどる）----
+SUN = (0.30, 0.95, 0.60, 0.09)
 BEATS40 = [
-  ('1 おぼえた', dict(sun=(0.30, 0.95, 0.60, 0.09), kids=dict(Z=dict(ZIN, x=0.74, pose=dict(head=8))), crystal=1.0, stext='……おぼえた',
+  ('1 おぼえた', dict(sun=SUN, kids=dict(Z=dict(ZIN, x=0.74, pose=dict(head=8))), crystal=1.0, stext='……おぼえた',
                     adamo_kw=A('futsu', dx=-0.10, **SIT), eve_kw=E('warai', dx=-0.20), **G36)),
-  ('2 かべにうめる', dict(sun=(0.30, 0.95, 0.60, 0.09), kids=dict(Z=dict(ZSH, pose=dict(head=-14, armL=140, armR=20))), shelf=1, **WA, **G36)),
-  ('3 ふえていく', dict(sun=(0.30, 0.95, 0.60, 0.09, 1.0, 0.6), dusk=0.5, kids={}, shelf=14, close=ZOOM_SHELF, hand=dict(kind='c', x=0.55, y=0.50, h=0.30, rot=-10), eve_kw=NOE, adamo_kw=NOA, **G36)),
-  ('4 大人の手', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=N_ALL - 1, close=ZOOM_SHELF, hand=dict(kind='a', x=0.60, y=0.30, h=0.48, rot=-8), eve_kw=NOE, adamo_kw=NOA, **G36)),
-  ('5 ひく', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=N_ALL, adult=dict(x=0.78, feet=0.975, face='futsu', head=-6, arm_L=(-150, -10)), **WA, **G36)),
-  ('6 すわりこむ', dict(sun=(0.30, 0.95, 0.60, 0.09), kids={}, shelf=N_ALL, adamo_kw=A('konwaku', dx=-0.10, rot=-7, **SIT), eve_kw=E('futsu', dx=-0.24, tilt=-8),
+  ('2 でかける', dict(sun=SUN, kids=dict(Z=dict(ZIN, x=0.92, rot=-8, pose=dict(face='warai', head=-6, armL=40, armR=40))), adamo_kw=A('oowarai', dx=-0.10, **SIT), eve_kw=E('warai', dx=-0.20), **G36)),
+  ('3 めぐる', dict(sun=(0.62, 0.92, 0.50, 0.08, 1.0, 0.7), dusk=0.6, kids={}, adamo_kw=A('futsu', dx=-0.10, rot=-5, **SIT), eve_kw=E('futsu', dx=-0.20, tilt=-6), **G36)),
+  ('4 ただいま', dict(sun=SUN, kids={}, adamo_kw=A('odoroki', dx=-0.10, rot=-6, **SIT), eve_kw=E('odoroki', dx=-0.20), adult=dict(x=0.80, feet=0.975, face='warai', arm_R=(60, 10)), **G36)),
+  ('5 すわりこむ', dict(sun=SUN, kids={}, adamo_kw=A('konwaku', dx=-0.10, rot=-8, **SIT), eve_kw=E('futsu', dx=-0.24, tilt=-8),
                       adult=dict(x=0.70, feet=0.975, face='warai', arm_L=(-55, -10)), **G36)),
-  ('7 おぼえた', dict(sun=(0.32, 0.95, 0.60, 0.09, 1.0, 1.0), dusk=1.0, kids={}, shelf=N_ALL, adamo_kw=A('uttori', dx=0.0, **SIT), eve_kw=E('uttori', dx=-0.08, tilt=-10),
-                    adult=dict(x=0.80, feet=0.975, face='warai', head=8), acrystal=1.0, atext40='……おぼえた', **G36)),
+  ('6 おぼえた', dict(sun=(0.32, 0.95, 0.60, 0.09, 1.0, 1.0), dusk=1.0, kids={}, adamo_kw=A('uttori', dx=0.0, **SIT), eve_kw=E('uttori', dx=-0.08, tilt=-10),
+                    adult=dict(x=0.80, feet=0.975, face='futsu', head=8), acrystal=1.0, atext40='……おぼえた', **G36)),
 ]
 
 if __name__ == '__main__':
