@@ -49,7 +49,7 @@ _RC = random.Random(400); CROWD = []
 for _ in range(520):
     y = 0.42 + 0.58 * _RC.random() ** 0.8; x = _RC.random() * 1.2 - 0.1
     CROWD.append((x, y, _RC.randrange(4), _RC.random() < 0.5, _RC.random() * 6.28))
-CROWD.sort(key=lambda c: math.hypot((c[0] - 0.5) * 0.55, (c[1] - GAP[0]) * 1.6))  # すきまに近い順にあふれ出す
+_RJ = random.Random(401); CROWD.sort(key=lambda c: math.hypot((c[0] - 0.5) * 0.55, (c[1] - GAP[0]) * 1.6) + 0.35 * _RJ.random())   # 少しずつ、ばらばらに出てくる（まろさん「いきなりあふれかえるんじゃなくて」）  # すきまに近い順にあふれ出す
 _SPR = {}
 def put_crowd(im, u, t=1.0):
     """u 0〜1：すきまから出て、まちの外の荒れ地までうめつくす"""
@@ -82,7 +82,7 @@ LOGC = {'ok': (240, 240, 240), 'err': (255, 80, 70), 'unk': (200, 120, 255)}
 def log40(im, lines, rows=4, t=1.0, a=1.0, big=0.0):
     """左下のログ。lines：(名まえ, 文, 色)。big：unknown で画面がうまっていく（0〜1）"""
     if a <= 0 or not lines: return im
-    rows = int(rows + big * 16)
+    rows = int(rows + big * 7)
     f = ImageFont.truetype(MONO, int(FW * 0.030)); lh = int(FW * 0.044)
     x0, y1 = int(FW * 0.04), int(FH * 0.975); w = int(FW * 0.80); h = lh * min(rows, len(lines)) + int(lh * 0.5)
     L = Image.new('RGBA', im.size); d = ImageDraw.Draw(L)
@@ -120,8 +120,8 @@ BEATS40 = [
   ('2 カインコ？', dict(god=dict(G_HI, glow=1.0, mood='error'), log=ERR_LOG, gt=[('……カインコ？', 0.12)])),
   ('3 とどかない', dict(god=dict(G_HI, mood='shiko'), beam=1.0, log=ERR_LOG)),
   ('4 のぞく', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.55, mood='fuman'), log=ERR_LOG, gt=[('……なにを、', 0.14), ('かくしておる', 0.20)])),
-  ('5 あふれだす', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.45, mood='fuan'), eyes=14, crowd=0.18, log=ERR_LOG)),
-  ('6 あふれる／つくっておらぬ', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.25, mood='teishi'), eyes=14, crowd=1.0, log=unk_log(30), logbig=1.0, gt=[('……わたしは、', 0.12), ('つくっておらぬ', 0.18)])),
+  ('5 出てくる', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.45, mood='fuan'), eyes=14, crowd=0.015, log=ERR_LOG)),
+  ('6 つくっておらぬ', dict(god=dict(cx=0.5, cy=0.30, R=1.05, glow=0.25, mood='teishi'), eyes=14, crowd=0.08, log=unk_log(30), logbig=1.0, gt=[('……わたしは、', 0.12), ('つくっておらぬ', 0.18)])),
 ]
 
 if __name__ == '__main__':
