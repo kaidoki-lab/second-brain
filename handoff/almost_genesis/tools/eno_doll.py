@@ -50,7 +50,23 @@ class Eno:
         for f in ('futsu', 'warai', 'odoroki', 'kanashii', 'ikari', 'naki_warai'):
             fp = os.path.join(parts, f'settsu_face_{f}.png')
             if os.path.exists(fp): self.faces[f] = Image.open(fp).convert('RGBA')
-    def draw(self, arm_L=(0, 0), arm_R=(0, 0), leg_L=(0, 0), leg_R=(0, 0), sit=0.0, face=None, head=0.0, pad=400):
+    THIGH_BAR = (938, 1004); SHIN_BAR = (1076, 1100)                   # のばすのは棒のところだけ（丸い関節と靴はのばさない）
+    @staticmethod
+    def _stretch(a, band, n, shift=0):
+        """a の band の行を n 行にのばし、下の行をずらす。全体を shift 行下げる"""
+        y0, y1 = band; H, W = a.shape[:2]; E = n - (y1 - y0); o = np.zeros((H + E + shift, W, 4), np.uint8)
+        o[shift:shift + y0] = a[:y0]; o[shift + y0:shift + y0 + n] = np.array(Image.fromarray(a[y0:y1]).resize((W, n), Image.BICUBIC)); o[shift + y0 + n:] = a[y1:]
+        return o
+    def _grown(self, side, grow):
+        """grow 0〜1：成長。ももとすねの棒を下へのばす。(もも, すね, ひざのy, のびた長さ)"""
+        kn = PIV['knee_' + side]; th = np.array(self.P['thigh_' + side]); sh = np.array(self.P['shin_' + side])
+        if grow <= 0: return th, sh, kn[1], 0
+        t0, t1 = self.THIGH_BAR; s0, s1 = self.SHIN_BAR
+        nt = int((t1 - t0) * (1 + 1.2 * grow)); ns = int((s1 - s0) * (1 + 3.0 * grow)); et = nt - (t1 - t0); es = ns - (s1 - s0)
+        th2 = self._stretch(th, (t0, t1), nt); th2 = np.concatenate([th2, np.zeros((es, th2.shape[1], 4), np.uint8)])
+        sh2 = self._stretch(sh, (s0, s1), ns, shift=et)
+        return th2, sh2, kn[1] + et, et + es
+    def draw(self, arm_L=(0, 0), arm_R=(0, 0), leg_L=(0, 0), leg_R=(0, 0), sit=0.0, face=None, head=0.0, pad=400, grow=0.0):
         """arm_*：(肩, ひじ) の角度。正＝反時計まわり（画面の左の腕は、負で外へ上がる）
         leg_*：(またの角度, ひざの角度)。sit 0〜1：すわる（ももが短くなり、体が下がる。すねと足はそのまま）
         戻り値：(絵, 足もとの点)。絵は pad だけまわりを広げてある"""
@@ -59,17 +75,16 @@ class Eno:
         def big(img, dy=0):
             c = Image.new('RGBA', (CW, CH)); c.alpha_composite(img, (pad, pad + dy)); return c
         d = (PIV['knee_L'][1] - PIV['hip_L'][1]) * 0.8 * sit                 # 体が下がる量
-        C = Image.new('RGBA', (CW, CH))
+        C = Image.new('RGBA', (CW, CH)); ext = [0]
         def leg(side, ang, knee):
-            hip, kn = PIV['hip_' + side], PIV['knee_' + side]
-            th = np.array(self.P['thigh_' + side])
+            hip = PIV['hip_' + side]; th, shg, ky, E = self._grown(side, grow); kn = (PIV['knee_' + side][0], ky); ext[0] = E
             if sit > 0:                                                       # ももをひざのほうへちぢめる
                 y0, y1 = hip[1], kn[1]; nh = max(1, int((y1 - y0) - d))
                 band = np.array(Image.fromarray(th[y0:y1]).resize((W, nh), Image.BICUBIC)); th[:] = 0; th[y1 - nh:y1] = band
             hp = P((hip[0], hip[1] + d)); kp = P(kn)
             th2 = big(Image.fromarray(th)).rotate(ang, resample=Image.BICUBIC, center=hp)
             kn2 = _pt(kp, ang, hp) if sit == 0 else kp
-            sh2 = big(self.P['shin_' + side])
+            sh2 = big(Image.fromarray(shg))
             if sit == 0: sh2 = sh2.rotate(ang, resample=Image.BICUBIC, center=hp)
             sh2 = sh2.rotate(knee, resample=Image.BICUBIC, center=kn2)
             C.alpha_composite(sh2); C.alpha_composite(th2)
@@ -92,10 +107,15 @@ class Eno:
             lo = big(self.P['lower_' + side], int(d)).rotate(sa, resample=Image.BICUBIC, center=sp).rotate(ea, resample=Image.BICUBIC, center=ep2)
             U.alpha_composite(lo); U.alpha_composite(up)
         C.alpha_composite(U)
-        return C, (pad + W / 2, pad + H)
+        return C, (pad + W / 2, pad + H + ext[0])
 
 if __name__ == '__main__':
     parts = sys.argv[1]; cut(parts); d = Eno(parts)
+    if len(sys.argv) > 2 and sys.argv[2] == '--grow':                  # 成長のためし
+        S = 0.5; gs = (0, 0.25, 0.5, 0.75, 1.0); sh = Image.new('RGBA', (int(900 * len(gs) * S), int(2033 * S)), (60, 50, 70, 255))
+        for i, g in enumerate(gs):
+            im, ft = d.draw(grow=g); im = im.resize((int(im.width * S), int(im.height * S))); sh.alpha_composite(im, (int((i * 900 - 230) * S), int((1700 - ft[1]) * S)))
+        here = os.path.dirname(os.path.abspath(__file__)); sh.convert('RGB').save(os.path.join(here, '..', 'assets', 'eno_grow_check_v1.png')); print('ok'); sys.exit()
     poses = [dict(), dict(face='warai', arm_R=(70, 20), arm_L=(-10, 0)), dict(face='futsu', sit=1.0, leg_L=(-8, 8), leg_R=(8, -8), arm_L=(-15, 10), arm_R=(15, -10)),
              dict(face='kanashii', head=10, arm_L=(-30, -40), arm_R=(30, 40))]
     S = 0.5; sh = Image.new('RGBA', (int(1363 * len(poses) * S), int(2033 * S)), (60, 50, 70, 255))
